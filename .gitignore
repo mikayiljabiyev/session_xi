@@ -1,0 +1,18 @@
+# Local prototype archive
+/local-archive/
+
+# Java build output
+*.class
+/build/
+/bin/
+/out/
+/target/
+
+# Local editor settings
+/.vscode/
+/.idea/
+*.iml
+
+# Visual Paradigm temporary files and backups
+*.vpp.bak*
+*.vpp.lck
