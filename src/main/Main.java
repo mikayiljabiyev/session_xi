@@ -16,21 +16,25 @@ public class Main {
         int availableMiniGoals = scanner.nextInt();
 
         SessionRequirements session = new SessionRequirements(outfieldPlayers, goalkeepers, availableMiniGoals);
-        Drill unlimitedKeepers = new Drill("Keeper rotation", 8, 12, 1, null, 3);
-        Drill exactlyOneKeeper = new Drill("Build out against a press", 8, 12, 1, 1, 5);
+        Drill keeperRotation = new Drill("Keeper rotation", 8, 12, 1, null, 3);
+        Drill buildOut = new Drill("Build out against a press", 8, 12, 1, 1, 5);
+
+        PlannedDrill plannedBuildOut = new PlannedDrill("Main Part", buildOut, 15);
+        PlannedDrill plannedKeeperRotation = new PlannedDrill("Main Part", keeperRotation, 15);
 
         TrainingPlan trainingPlan = new TrainingPlan(session);
 
-        trainingPlan.addDrill(exactlyOneKeeper);
-        trainingPlan.addDrill(unlimitedKeepers);
+        trainingPlan.addDrill(plannedBuildOut);
+        trainingPlan.addDrill(plannedKeeperRotation);
 
-        List<Drill> plannedDrills = trainingPlan.getDrills();
+        List<PlannedDrill> plannedDrills = trainingPlan.getDrills();
 
         if (plannedDrills.size() == 0) {
             System.out.println("No drills found");
         }
         for (int i = 0; i < plannedDrills.size(); i++) {
-            System.out.println(plannedDrills.get(i).getName());
+            System.out.println(plannedDrills.get(i).getPhase() + " - " + plannedDrills.get(i).getDrill().getName() + " - " + plannedDrills.get(i).getDurationMinutes() + " minutes");
         }
+        System.out.println("Total planned duration: " + trainingPlan.getTotalDurationMinutes() + " minutes");
     }
 }
