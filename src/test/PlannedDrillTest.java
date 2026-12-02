@@ -1,9 +1,7 @@
 package test;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -41,5 +39,7 @@ public class PlannedDrillTest {
         PlannedDrill second = new PlannedDrill("Main part", drill, 15); // Drill with duration of 15 minutes
         assertSame(drill, first.getDrill());
         assertSame(drill, second.getDrill());
+        assertEquals(10, first.getDurationMinutes());
+        assertEquals(15, second.getDurationMinutes());
     }
 }

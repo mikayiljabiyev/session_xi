@@ -26,4 +26,18 @@ public class TrainingPlan {
         }
         return total;
     }
+
+    public PlannedDrill removeDrill(int index) {
+        return drills.remove(index);
+    }
+
+    public void moveDrill(int fromIndex, int toIndex) {
+        if (fromIndex < 0 || fromIndex >= drills.size() || toIndex < 0 || toIndex >= drills.size()) {
+                throw new IndexOutOfBoundsException("Invalid index.");
+        } else if (fromIndex == toIndex) {
+            return;
+        }
+        PlannedDrill movingDrill = drills.remove(fromIndex);
+        drills.add(toIndex, movingDrill);
+    }
 }
