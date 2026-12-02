@@ -40,4 +40,11 @@ public class TrainingPlan {
         PlannedDrill movingDrill = drills.remove(fromIndex);
         drills.add(toIndex, movingDrill);
     }
+
+    public PlannedDrill addDrillCopy(Drill source, String phase, int durationMinutes) {
+        Drill drillCopy = source.copyForAdaptation();
+        PlannedDrill plannedDrillCopy = new PlannedDrill(phase, drillCopy, durationMinutes);
+        drills.add(plannedDrillCopy);
+        return plannedDrillCopy;
+    }
 }

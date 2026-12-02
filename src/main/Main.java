@@ -19,13 +19,16 @@ public class Main {
         Drill keeperRotation = new Drill("Keeper rotation", 8, 12, 1, null, 3);
         Drill buildOut = new Drill("Build out against a press", 8, 12, 1, 1, 5);
 
-        PlannedDrill plannedBuildOut = new PlannedDrill("Main Part", buildOut, 15);
+        buildOut.setInstructions("Maintain intensity");
+
         PlannedDrill plannedKeeperRotation = new PlannedDrill("Main Part", keeperRotation, 15);
 
         TrainingPlan trainingPlan = new TrainingPlan(session);
 
-        trainingPlan.addDrill(plannedBuildOut);
         trainingPlan.addDrill(plannedKeeperRotation);
+        PlannedDrill copiedBuildOut = trainingPlan.addDrillCopy(buildOut, "Main Part", 30);
+
+        copiedBuildOut.getDrill().setInstructions("Focus on communication");
 
         List<PlannedDrill> plannedDrills = trainingPlan.getDrills();
 
@@ -36,5 +39,6 @@ public class Main {
             System.out.println(plannedDrills.get(i).getPhase() + " - " + plannedDrills.get(i).getDrill().getName() + " - " + plannedDrills.get(i).getDurationMinutes() + " minutes");
         }
         System.out.println("Total planned duration: " + trainingPlan.getTotalDurationMinutes() + " minutes");
+        System.out.println("Original instructions: " + buildOut.getInstructions() + ", Updated instructions: " + copiedBuildOut.getDrill().getInstructions());
     }
 }

@@ -1,4 +1,6 @@
 package test;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -161,5 +163,20 @@ public class TrainingPlanTest {
         assertEquals(30, trainingPlan.getTotalDurationMinutes());
         first.setDurationMinutes(10);
         assertEquals(25, trainingPlan.getTotalDurationMinutes());
+    }
+
+    @Test
+    void addsIndependentDrillCopyToPlan() {
+        SessionRequirements sessionRequirements = new SessionRequirements(10, 2, 2);
+        TrainingPlan trainingPlan = new TrainingPlan(sessionRequirements);
+        Drill drill = new Drill("Test drill", 6, 10, 1, 3, 2);
+        String phase = "Test";
+        int durationMinutes = 15;
+        PlannedDrill plannedDrillCopy = trainingPlan.addDrillCopy(drill, phase, durationMinutes);
+        assertTrue(trainingPlan.getDrills().contains(plannedDrillCopy));
+        assertNotEquals(plannedDrillCopy.getDrill().getId(), drill.getId());
+        assertEquals(drill.getId(), plannedDrillCopy.getDrill().getSourceDrillId());
+        assertEquals(phase, plannedDrillCopy.getPhase());
+        assertEquals(durationMinutes, plannedDrillCopy.getDurationMinutes());
     }
 }
