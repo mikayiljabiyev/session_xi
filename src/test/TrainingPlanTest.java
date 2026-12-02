@@ -148,4 +148,18 @@ public class TrainingPlanTest {
         });
         assertEquals(List.of(first, second, third), trainingPlan.getDrills());
     }
+
+    @Test
+    void updatesPlanTotalAfterChangingDrillDuration() {
+        SessionRequirements sessionRequirements = new SessionRequirements(12, 3, 3);
+        TrainingPlan trainingPlan = new TrainingPlan(sessionRequirements);
+        Drill drill = new Drill("Test drill", 6, 10, 1, 3, 2);
+        PlannedDrill first = new PlannedDrill("Main part", drill, 15); // Drill with duration of 10 minutes
+        PlannedDrill second = new PlannedDrill("Main part", drill, 15); // Drill with duration of 15 minutes
+        trainingPlan.addDrill(first);
+        trainingPlan.addDrill(second);
+        assertEquals(30, trainingPlan.getTotalDurationMinutes());
+        first.setDurationMinutes(10);
+        assertEquals(25, trainingPlan.getTotalDurationMinutes());
+    }
 }

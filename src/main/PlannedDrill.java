@@ -25,4 +25,11 @@ public class PlannedDrill {
     public int getDurationMinutes(){
         return durationMinutes;
     }
+
+    public void setDurationMinutes(int newDurationMinutes) {
+        if (newDurationMinutes <= 0) {
+            throw new IllegalArgumentException("Duration must be greater than zero.");
+        }
+        durationMinutes = newDurationMinutes;
+    }
 }
