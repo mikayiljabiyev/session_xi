@@ -24,6 +24,8 @@ public class Main {
         PlannedDrill plannedKeeperRotation = new PlannedDrill("Main Part", keeperRotation, 15);
 
         TrainingPlan trainingPlan = new TrainingPlan(session);
+        trainingPlan.setTitle("Thursday training");
+        trainingPlan.setObjective("Create passing options when building out under pressure.");
 
         trainingPlan.addDrill(plannedKeeperRotation);
         PlannedDrill copiedBuildOut = trainingPlan.addDrillCopy(buildOut, "Main Part", 30);
@@ -32,13 +34,12 @@ public class Main {
 
         List<PlannedDrill> plannedDrills = trainingPlan.getDrills();
 
-        if (plannedDrills.size() == 0) {
-            System.out.println("No drills found");
-        }
+        System.out.println(trainingPlan.getTitle());
+        System.out.println("Objective: " + trainingPlan.getObjective());
+
         for (int i = 0; i < plannedDrills.size(); i++) {
             System.out.println(plannedDrills.get(i).getPhase() + " - " + plannedDrills.get(i).getDrill().getName() + " - " + plannedDrills.get(i).getDurationMinutes() + " minutes");
         }
         System.out.println("Total planned duration: " + trainingPlan.getTotalDurationMinutes() + " minutes");
-        System.out.println("Original instructions: " + buildOut.getInstructions() + ", Updated instructions: " + copiedBuildOut.getDrill().getInstructions());
     }
 }

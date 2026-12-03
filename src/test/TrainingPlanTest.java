@@ -179,4 +179,30 @@ public class TrainingPlanTest {
         assertEquals(phase, plannedDrillCopy.getPhase());
         assertEquals(durationMinutes, plannedDrillCopy.getDurationMinutes());
     }
+
+    @Test
+    void updatesSessionDetails() {
+        SessionRequirements sessionRequirements = new SessionRequirements(10, 2, 2);
+        TrainingPlan trainingPlan = new TrainingPlan(sessionRequirements);
+        trainingPlan.setTitle("Title");
+        trainingPlan.setObjective("Objective");
+        assertEquals("Title", trainingPlan.getTitle());
+        assertEquals("Objective", trainingPlan.getObjective());
+    }
+
+    @Test
+    void rejectsNullSessionDetailsWithoutChangingExistingValues() {
+        SessionRequirements sessionRequirements = new SessionRequirements(10, 2, 2);
+        TrainingPlan trainingPlan = new TrainingPlan(sessionRequirements);
+        trainingPlan.setTitle("Title");
+        trainingPlan.setObjective("Objective");
+        assertThrows(IllegalArgumentException.class, () -> {
+            trainingPlan.setTitle(null);
+        });
+        assertThrows(IllegalArgumentException.class, () -> {
+            trainingPlan.setObjective(null);
+        });
+        assertEquals("Title", trainingPlan.getTitle());
+        assertEquals("Objective", trainingPlan.getObjective());
+    }
 }
