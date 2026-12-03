@@ -13,6 +13,7 @@
 /.idea/
 *.iml
 
-# Visual Paradigm temporary files and backups
+# Visual Paradigm
+/visual_paradigm/
 *.vpp.bak*
 *.vpp.lck
