@@ -17,3 +17,6 @@
 /visual_paradigm/
 *.vpp.bak*
 *.vpp.lck
+
+# Json output
+/session-demo.json

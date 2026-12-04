@@ -1,6 +1,9 @@
 package main;
+
 import java.util.List;
 import java.util.Scanner;
+import java.io.IOException;
+import java.nio.file.Path;
 
 public class Main {
     public static void main(String[] args) {
@@ -33,6 +36,16 @@ public class Main {
         copiedBuildOut.getDrill().setInstructions("Focus on communication");
 
         List<PlannedDrill> plannedDrills = trainingPlan.getDrills();
+
+        TrainingPlanStorage storage = new TrainingPlanStorage();
+
+        try {
+            storage.save(trainingPlan, Path.of("session-demo.json"));
+            System.out.println("Session saved");
+        } catch (IOException e) {
+            System.out.println("Could not save session");
+            e.getMessage();
+        }
 
         System.out.println(trainingPlan.getTitle());
         System.out.println("Objective: " + trainingPlan.getObjective());

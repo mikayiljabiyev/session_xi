@@ -39,7 +39,7 @@ public class TrainingPlan {
     }
 
 
-    // Getters & setters
+    // Getters
     public List<PlannedDrill> getDrills() {
         return List.copyOf(drills);
     }
@@ -60,6 +60,11 @@ public class TrainingPlan {
         return objective;
     }
 
+    public SessionRequirements getRequirements() {
+        return requirements;
+    }
+
+    // Setters
     public void setTitle(String newTitle) {
         if (newTitle == null) {
             throw new IllegalArgumentException("Title cannot be null.");

@@ -5,7 +5,7 @@ public class SessionRequirements {
     private int goalkeepers;
     
     // Equipment
-    private int availableEquipment;
+    private int availableMiniGoals;
 
     // Other details
     private int availableMinutes;
@@ -15,7 +15,7 @@ public class SessionRequirements {
     public SessionRequirements(int outfieldPlayers, int goalkeepers, int availableMiniGoals) {
         this.outfieldPlayers = outfieldPlayers;
         this.goalkeepers = goalkeepers;
-        this.availableEquipment = availableMiniGoals;
+        this.availableMiniGoals = availableMiniGoals;
     }
 
     // Getters
@@ -32,6 +32,6 @@ public class SessionRequirements {
     }
 
     public int getAvailableMiniGoals() {
-        return availableEquipment;
+        return availableMiniGoals;
     }
 }
