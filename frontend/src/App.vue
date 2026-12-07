@@ -1,15 +1,15 @@
 <script setup>
 import { ref, computed } from 'vue'
 
-const title = ref('V1 Thursday training')
-const objective = ref('Build out under pressure')
-const drills = ref([{id: 'drill-1', name: 'Keeper rotation', durationMinutes: 15, instructions: ''}, {id: 'drill-2', name: 'Build out against a press', durationMinutes: 20, instructions: ''}])
+const title = ref('')
+const objective = ref('')
+const drills = ref([])
 const newDrillName = ref('')
 const backendStatus = ref('Not checked')
 const loadStatus = ref('')
 const saveStatus = ref('')
 
-const sessionRequirements = ref(null)
+const sessionRequirements = ref({outfieldPlayers: 0, goalkeepers: 0, availableMiniGoals: 0})
 
 const totalDurationMinutes = computed(() => {
   let total = 0
@@ -92,8 +92,9 @@ const buildSessionData = () => {
 }
 
 const saveSession = async () => {
-  if (sessionRequirements.value == null) {
-    saveStatus.value = "Load the example session first"
+  const validationStatus = validateSession()
+  if (validationStatus != "") {
+    saveStatus.value = validationStatus
     return
   }
   saveStatus.value = "Saving..."
@@ -110,6 +111,28 @@ const saveSession = async () => {
     saveStatus.value = error.message
   }
 }
+
+const newSession = () => {
+  title.value = ""
+  objective.value = ""
+  drills.value = []
+  newDrillName.value = ""
+  sessionRequirements.value = {outfieldPlayers: 0, goalkeepers: 0, availableMiniGoals: 0}
+  loadStatus.value = ""
+  saveStatus.value = ""
+}
+
+const validateSession = () => {
+  if (!Number.isInteger(sessionRequirements.value.outfieldPlayers) || sessionRequirements.value.outfieldPlayers < 0 || !Number.isInteger(sessionRequirements.value.goalkeepers) || sessionRequirements.value.goalkeepers < 0 || !Number.isInteger(sessionRequirements.value.availableMiniGoals) || sessionRequirements.value.availableMiniGoals < 0) {
+    return "Player and equipment counts must be whole numbers of zero or more."
+  }
+  for (const entry of drills.value) {
+    if (!Number.isInteger(entry.durationMinutes) || entry.durationMinutes <= 0) {
+      return entry.name + " needs a positive whole-number duration."
+    }
+  }
+  return ""
+}
 </script>
 
 <template>
@@ -121,12 +144,18 @@ const saveSession = async () => {
   <p>{{ saveStatus }}</p>
   <button type="button" @click="saveSession()">Save session</button>
   <button type="button" @click="loadSession('/api/sessions/saved')">Load saved session</button>
+  <button type="button" @click="newSession()">New session</button>
 
   <label for="session-title">Session title</label>
-  <input id="session-title" v-model="title" type="text" />
+  <input id="session-title" v-model="title" type="text"/>
   <label for="session-objective">Session objective</label>
   <textarea id="session-objective" v-model="objective" rows="3"></textarea>
-
+  <label for="outfield-players">Outfield Players</label>
+  <input id="outfield-players" v-model.number="sessionRequirements.outfieldPlayers" type="number" min="0" step="1"/>
+  <label for="goalkeepers">Goalkeepers</label>
+  <input id="goalkeepers" v-model.number="sessionRequirements.goalkeepers" type="number" min="0" step="1"/>
+  <label for="available-minigoals">Available Mini-Goals</label>
+  <input id="available-minigoals" v-model.number="sessionRequirements.availableMiniGoals" type="number" min="0" step="1"/>
   <h2>{{ title }}</h2>
   <p>{{ objective }}</p>
   <label for="new-drill-name">New drill</label>
