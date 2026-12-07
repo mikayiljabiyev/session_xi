@@ -1,0 +1,25 @@
+:root {
+    --color-background: #f5f6f3; /*page background*/
+    --color-surface: #ffffff; /*cards and inputs*/
+    --color-text: #18251f; /*main text*/
+    --color-text-muted: #596665; /*supporting text*/
+    --color-border: #d8dfd9; /*card borders and separators*/ 
+    --color-input-border: #7c8980; /*input boundaries*/
+    --color-primary: #166534; /*primary actions*/
+    --color-primary-hover: #14532d; /*hovered primary actions*/
+    --color-on-primary: #ffffff; /*text on primary actions*/
+    --color-danger: #b42318; /*errors and desctructive actions*/
+    --color-focus: #2563eb; /*keyboard focus*/
+
+    --space-1: 0.25rem;
+    --space-2: 0.5rem;
+    --space-3: 0.75rem;
+    --space-4: 1rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+
+    --radius-control: 0.5rem;
+    --radius-card: 0.75rem;
+    --control-height: 2.75rem;
+    --content-width: 64rem;
+}

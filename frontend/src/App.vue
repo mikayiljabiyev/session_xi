@@ -136,44 +136,76 @@ const validateSession = () => {
 </script>
 
 <template>
-  <h1>Session XI</h1>
-  <p>{{ backendStatus }}</p>
-  <button type="button" @click="checkBackend()">Check backend</button>
-  <p>{{ loadStatus }}</p>
-  <button type="button" @click="loadSession('/api/sessions/example')">Load example session</button>
-  <p>{{ saveStatus }}</p>
-  <button type="button" @click="saveSession()">Save session</button>
-  <button type="button" @click="loadSession('/api/sessions/saved')">Load saved session</button>
-  <button type="button" @click="newSession()">New session</button>
+  <main class="session-editor">
+    <h1>Session XI</h1>
+    <p>{{ backendStatus }}</p>
+    <button type="button" class="button" @click="checkBackend()">Check backend</button>
+    <p>{{ loadStatus }}</p>
+    <button type="button" class="button" @click="loadSession('/api/sessions/example')">Load example session</button>
+    <p>{{ saveStatus }}</p>
+    <button type="button" class="button button-primary" @click="saveSession()">Save session</button>
+    <button type="button" class="button" @click="loadSession('/api/sessions/saved')">Load saved session</button>
+    <button type="button" class="button" @click="newSession()">New session</button>
 
-  <label for="session-title">Session title</label>
-  <input id="session-title" v-model="title" type="text"/>
-  <label for="session-objective">Session objective</label>
-  <textarea id="session-objective" v-model="objective" rows="3"></textarea>
-  <label for="outfield-players">Outfield Players</label>
-  <input id="outfield-players" v-model.number="sessionRequirements.outfieldPlayers" type="number" min="0" step="1"/>
-  <label for="goalkeepers">Goalkeepers</label>
-  <input id="goalkeepers" v-model.number="sessionRequirements.goalkeepers" type="number" min="0" step="1"/>
-  <label for="available-minigoals">Available Mini-Goals</label>
-  <input id="available-minigoals" v-model.number="sessionRequirements.availableMiniGoals" type="number" min="0" step="1"/>
-  <h2>{{ title }}</h2>
-  <p>{{ objective }}</p>
-  <label for="new-drill-name">New drill</label>
-  <input id="new-drill-name" v-model="newDrillName" placeholder="New drill">
-  <button type="button" @click="addDrill()">Add</button>
-  <ol>
-    <li v-for="(drill, index) in drills" :key="drill.id">
-      <p>{{ drill.name }}</p>
-      <label :for="'duration-' + drill.id">Duration</label>
-      <input :id="'duration-' + drill.id" type="number" min="1" step="1" v-model.number="drill.durationMinutes">
-      <button type="button" @click="removeDrill(drill.id)">Remove</button>
-      <button type="button" @click="moveDrill(index, index - 1)" :disabled="index === 0">Move up</button>
-      <button type="button" @click="moveDrill(index, index + 1)" :disabled="index === drills.length - 1">Move down</button>
-      <label :for="'instructions-' + drill.id">Instructions</label>
-      <textarea :id="'instructions-' + drill.id" v-model="drill.instructions" rows="3"></textarea>
-    </li>
-  </ol>
-  <p>Total duration: {{ totalDurationMinutes }} minutes</p>
+    <section class="card session-details">
+      <h2>Session details</h2>
+      <div class="field">
+        <label for="session-title">Session title</label>
+        <input id="session-title" v-model="title" type="text"/>
+      </div>
+      <div class="field">
+        <label for="session-objective">Session objective</label>
+        <textarea id="session-objective" v-model="objective" rows="3"></textarea>
+      </div>
+      <div class="field">
+        <label for="outfield-players">Outfield Players</label>
+        <input id="outfield-players" v-model.number="sessionRequirements.outfieldPlayers" type="number" min="0" step="1"/>
+      </div>
+      <div class="field">
+        <label for="goalkeepers">Goalkeepers</label>
+        <input id="goalkeepers" v-model.number="sessionRequirements.goalkeepers" type="number" min="0" step="1"/>
+      </div>
+      <div class="field">
+        <label for="available-minigoals">Available Mini-Goals</label>
+        <input id="available-minigoals" v-model.number="sessionRequirements.availableMiniGoals" type="number" min="0" step="1"/>
+      </div>
+    </section>
+    <h2>{{ title }}</h2>
+    <p>{{ objective }}</p>
+    <label for="new-drill-name">New drill</label>
+    <input id="new-drill-name" v-model="newDrillName" placeholder="New drill">
+    <button type="button" class="button" @click="addDrill()">Add</button>
+    <ol>
+      <li v-for="(drill, index) in drills" :key="drill.id">
+        <p>{{ drill.name }}</p>
+        <label :for="'duration-' + drill.id">Duration</label>
+        <input :id="'duration-' + drill.id" type="number" min="1" step="1" v-model.number="drill.durationMinutes">
+        <button type="button" class="button" @click="removeDrill(drill.id)">Remove</button>
+        <button type="button" class="button" @click="moveDrill(index, index - 1)" :disabled="index === 0">Move up</button>
+        <button type="button" class="button" @click="moveDrill(index, index + 1)" :disabled="index === drills.length - 1">Move down</button>
+        <label :for="'instructions-' + drill.id">Instructions</label>
+        <textarea :id="'instructions-' + drill.id" v-model="drill.instructions" rows="3"></textarea>
+      </li>
+    </ol>
+    <p>Total duration: {{ totalDurationMinutes }} minutes</p>
+  </main>
 </template>
 
-<style scoped></style>
+<style scoped>
+.session-editor {
+  width: 100%;
+  max-width: var(--content-width);
+  margin-inline: auto;
+  padding: var(--space-6) var(--space-4);
+}
+
+.session-details {
+  display: grid;
+  gap: var(--space-4);
+  margin-block: var(--space-6);
+}
+
+.session-details h2 {
+  margin: 0;
+}
+</style>
