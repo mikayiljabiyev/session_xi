@@ -1,5 +1,3 @@
-package main;
-
 public record PlannedDrillData(
     String phase,
     DrillData drill,

@@ -1,5 +1,3 @@
-package test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.io.IOException;
@@ -7,12 +5,6 @@ import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
-import main.PlannedDrill;
-import main.Drill;
-import main.TrainingPlanStorage;
-import main.TrainingPlan;
-import main.SessionRequirements;
 
 public class TrainingPlanStorageTest {
     @TempDir

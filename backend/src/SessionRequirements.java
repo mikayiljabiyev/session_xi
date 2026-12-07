@@ -1,4 +1,3 @@
-package main;
 public class SessionRequirements {
     // Players
     private int outfieldPlayers;

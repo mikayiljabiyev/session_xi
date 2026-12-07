@@ -6,6 +6,7 @@
 /build/
 /bin/
 /out/
+/backend/target/
 /target/
 
 # Local editor settings
@@ -20,3 +21,4 @@
 
 # Json output
 /session-demo.json
+/backend/session-demo.json

@@ -1,4 +1,3 @@
-package test;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -7,11 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
-
-import main.TrainingPlan;
-import main.Drill;
-import main.PlannedDrill;
-import main.SessionRequirements;
 
 
 public class TrainingPlanTest {

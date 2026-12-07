@@ -5,6 +5,11 @@ const title = ref('V1 Thursday training')
 const objective = ref('Build out under pressure')
 const drills = ref([{id: 'drill-1', name: 'Keeper rotation', durationMinutes: 15, instructions: ''}, {id: 'drill-2', name: 'Build out against a press', durationMinutes: 20, instructions: ''}])
 const newDrillName = ref('')
+const backendStatus = ref('Not checked')
+const loadStatus = ref('')
+const saveStatus = ref('')
+
+const sessionRequirements = ref(null)
 
 const totalDurationMinutes = computed(() => {
   let total = 0
@@ -26,7 +31,7 @@ const addDrill = () => {
   if (name === '') {
     return
   }
-  drills.value.push({ id: crypto.randomUUID(), name: name, durationMinutes: 15, instructions: '' })
+  drills.value.push({ id: crypto.randomUUID(), name: name, durationMinutes: 15, instructions: '', phase: 'Main part', hasPlayerRequirements: false, requiredMiniGoals: 0, sourceDrillId: null })
   newDrillName.value = ""
 }
 
@@ -37,10 +42,85 @@ const moveDrill = (fromIndex, toIndex) => {
   const removed = drills.value.splice(fromIndex, 1)
   drills.value.splice(toIndex, 0, removed[0])
 }
+
+const checkBackend = async () => {
+  backendStatus.value = "Checking..."
+  try {
+    const response = await fetch('/api/health')
+    if (!response.ok) throw new Error('Backend request failed')
+    backendStatus.value = await response.text()
+  } catch {
+    backendStatus.value = "Could not reach the backend"
+  }
+}
+
+const loadSession = async (url) => {
+  loadStatus.value = "Loading..."
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(await response.text())
+    const session = await response.json()
+    sessionRequirements.value = session.requirements
+    title.value = session.title
+    objective.value = session.objective
+    const loadedDrills = []
+    for (const entry of session.drills) {
+      loadedDrills.push({
+        ...entry.drill,
+        durationMinutes: entry.durationMinutes,
+        phase: entry.phase
+      })
+    }
+    drills.value = loadedDrills
+    loadStatus.value = "Session loaded"
+  } catch (error) {
+    loadStatus.value = error.message
+  }
+}
+
+const buildSessionData = () => {
+  const plannedDrills = []
+  for (const entry of drills.value) {
+    const { phase, durationMinutes, ...drillData } = entry
+    plannedDrills.push({
+      phase: phase,
+      durationMinutes: durationMinutes,
+      drill: drillData
+    })
+  }
+  return {title: title.value, objective: objective.value, requirements: sessionRequirements.value, drills: plannedDrills}
+}
+
+const saveSession = async () => {
+  if (sessionRequirements.value == null) {
+    saveStatus.value = "Load the example session first"
+    return
+  }
+  saveStatus.value = "Saving..."
+  try {
+    const response = await fetch('/api/sessions', {
+      method: 'POST', 
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(buildSessionData())
+    })
+    const message = await response.text()
+    if (!response.ok) throw new Error(message)
+    saveStatus.value = message
+  } catch (error) {
+    saveStatus.value = error.message
+  }
+}
 </script>
 
 <template>
   <h1>Session XI</h1>
+  <p>{{ backendStatus }}</p>
+  <button type="button" @click="checkBackend()">Check backend</button>
+  <p>{{ loadStatus }}</p>
+  <button type="button" @click="loadSession('/api/sessions/example')">Load example session</button>
+  <p>{{ saveStatus }}</p>
+  <button type="button" @click="saveSession()">Save session</button>
+  <button type="button" @click="loadSession('/api/sessions/saved')">Load saved session</button>
 
   <label for="session-title">Session title</label>
   <input id="session-title" v-model="title" type="text" />
