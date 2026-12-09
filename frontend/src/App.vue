@@ -1,6 +1,8 @@
 <script setup>
 import { ref, computed } from 'vue'
 
+import PitchDiagram from './components/PitchDiagram.vue'
+
 const title = ref('')
 const objective = ref('')
 const drills = ref([])
@@ -31,7 +33,7 @@ const addDrill = () => {
   if (name === '') {
     return
   }
-  drills.value.push({ id: crypto.randomUUID(), name: name, durationMinutes: 15, instructions: '', phase: 'Main part', hasPlayerRequirements: false, requiredMiniGoals: 0, sourceDrillId: null })
+  drills.value.push({ id: crypto.randomUUID(), name: name, durationMinutes: 15, instructions: '', phase: 'Main part', hasPlayerRequirements: false, requiredMiniGoals: 0, sourceDrillId: null, diagram: null})
   newDrillName.value = ""
 }
 
@@ -133,6 +135,14 @@ const validateSession = () => {
   }
   return ""
 }
+
+const addDiagram = (drill) => {
+  drill.diagram = { layout: 'full', elements: []}
+}
+
+const removeDiagram = (drill) => {
+  drill.diagram = null
+}
 </script>
 
 <template>
@@ -188,10 +198,17 @@ const validateSession = () => {
       </div>
       <button type="submit" class="button">Add drill</button>
     </form>
+
     <ol class="drill-list">
       <li v-for="(drill, index) in drills" :key="drill.id" class="card drill-card">
         <h3>{{ index + 1 }}. {{ drill.name }}</h3>
 
+        <button class="button" v-if="!drill.diagram" @click="addDiagram(drill)">Add diagram</button>
+        <div v-else class="diagram-editor">
+          <PitchDiagram v-model:layout="drill.diagram.layout" />
+          <button class="button" @click="removeDiagram(drill)">Remove diagram</button>
+        </div>
+      
         <div class="field">
           <label :for="'duration-' + drill.id">Duration</label>
           <input :id="'duration-' + drill.id" type="number" min="1" step="1" v-model.number="drill.durationMinutes">
@@ -287,5 +304,10 @@ const validateSession = () => {
 
 .development-tools {
   margin-top: var(--space-8);
+}
+
+.diagram-editor {
+  display: grid;
+  gap: var(--space-4);
 }
 </style>

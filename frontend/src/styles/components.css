@@ -15,7 +15,7 @@
     font-weight: 600;
 }
 
-.field input, .field textarea {
+.field input, .field textarea, .field select {
     width: 100%;
     min-height: var(--control-height);
     padding: var(--space-3);

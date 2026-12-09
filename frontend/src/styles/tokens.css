@@ -22,4 +22,14 @@
     --radius-card: 0.75rem;
     --control-height: 2.75rem;
     --content-width: 64rem;
+
+    --color-pitch: #386b4a;
+    --color-pitch-marking: #ffffff;
+
+    --color-player-blue: #2563eb;
+    --color-player-orange: #ea580c;
+    --color-player-yellow: #facc15;
+    --color-player-purple: #9333ea;
+    --color-player-white: #ffffff;
+    --color-player-charcoal: #1f2937;
 }
