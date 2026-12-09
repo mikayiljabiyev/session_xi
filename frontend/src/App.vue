@@ -137,57 +137,85 @@ const validateSession = () => {
 
 <template>
   <main class="session-editor">
-    <h1>Session XI</h1>
-    <p>{{ backendStatus }}</p>
-    <button type="button" class="button" @click="checkBackend()">Check backend</button>
-    <p>{{ loadStatus }}</p>
-    <button type="button" class="button" @click="loadSession('/api/sessions/example')">Load example session</button>
-    <p>{{ saveStatus }}</p>
-    <button type="button" class="button button-primary" @click="saveSession()">Save session</button>
-    <button type="button" class="button" @click="loadSession('/api/sessions/saved')">Load saved session</button>
-    <button type="button" class="button" @click="newSession()">New session</button>
+    <header class="editor-header">
+      <h1>Session XI</h1>
+      <p>Plan your next training session.</p>
+    </header>
+
+    <div class="session-actions">
+      <button type="button" class="button" @click="newSession()">New session</button>
+      <button type="button" class="button" @click="loadSession('/api/sessions/saved')">Load saved session</button>
+      <button type="button" class="button button-primary" @click="saveSession()">Save session</button>
+    </div>
+
+    <p role="status">{{ loadStatus }}</p>
+    <p role="status">{{ saveStatus }}</p>
 
     <section class="card session-details">
       <h2>Session details</h2>
+
       <div class="field">
         <label for="session-title">Session title</label>
         <input id="session-title" v-model="title" type="text"/>
       </div>
+
       <div class="field">
         <label for="session-objective">Session objective</label>
         <textarea id="session-objective" v-model="objective" rows="3"></textarea>
       </div>
+
       <div class="field">
         <label for="outfield-players">Outfield Players</label>
         <input id="outfield-players" v-model.number="sessionRequirements.outfieldPlayers" type="number" min="0" step="1"/>
       </div>
+
       <div class="field">
         <label for="goalkeepers">Goalkeepers</label>
         <input id="goalkeepers" v-model.number="sessionRequirements.goalkeepers" type="number" min="0" step="1"/>
       </div>
+
       <div class="field">
         <label for="available-minigoals">Available Mini-Goals</label>
         <input id="available-minigoals" v-model.number="sessionRequirements.availableMiniGoals" type="number" min="0" step="1"/>
       </div>
     </section>
-    <h2>{{ title }}</h2>
-    <p>{{ objective }}</p>
-    <label for="new-drill-name">New drill</label>
-    <input id="new-drill-name" v-model="newDrillName" placeholder="New drill">
-    <button type="button" class="button" @click="addDrill()">Add</button>
-    <ol>
-      <li v-for="(drill, index) in drills" :key="drill.id">
-        <p>{{ drill.name }}</p>
-        <label :for="'duration-' + drill.id">Duration</label>
-        <input :id="'duration-' + drill.id" type="number" min="1" step="1" v-model.number="drill.durationMinutes">
-        <button type="button" class="button" @click="removeDrill(drill.id)">Remove</button>
-        <button type="button" class="button" @click="moveDrill(index, index - 1)" :disabled="index === 0">Move up</button>
-        <button type="button" class="button" @click="moveDrill(index, index + 1)" :disabled="index === drills.length - 1">Move down</button>
-        <label :for="'instructions-' + drill.id">Instructions</label>
-        <textarea :id="'instructions-' + drill.id" v-model="drill.instructions" rows="3"></textarea>
+
+    <h2>Drills</h2>
+    <form class="add-drill" @submit.prevent="addDrill()">
+      <div class="field">
+        <label for="new-drill-name">New drill</label>
+        <input id="new-drill-name" v-model="newDrillName" placeholder="New drill">
+      </div>
+      <button type="submit" class="button">Add drill</button>
+    </form>
+    <ol class="drill-list">
+      <li v-for="(drill, index) in drills" :key="drill.id" class="card drill-card">
+        <h3>{{ index + 1 }}. {{ drill.name }}</h3>
+
+        <div class="field">
+          <label :for="'duration-' + drill.id">Duration</label>
+          <input :id="'duration-' + drill.id" type="number" min="1" step="1" v-model.number="drill.durationMinutes">
+        </div>
+
+        <div class="field">
+          <label :for="'instructions-' + drill.id">Instructions</label>
+          <textarea :id="'instructions-' + drill.id" v-model="drill.instructions" rows="3"></textarea>
+        </div>
+
+        <div class="drill-actions">
+          <button type="button" class="button" @click="removeDrill(drill.id)">Remove</button>
+          <button type="button" class="button" @click="moveDrill(index, index - 1)" :disabled="index === 0">Move up</button>
+          <button type="button" class="button" @click="moveDrill(index, index + 1)" :disabled="index === drills.length - 1">Move down</button>
+        </div>
       </li>
     </ol>
     <p>Total duration: {{ totalDurationMinutes }} minutes</p>
+    <details class="development-tools">
+      <summary>Development tools</summary>
+      <p>{{ backendStatus }}</p>
+      <button type="button" class="button" @click="checkBackend()">Check backend</button>
+      <button type="button" class="button" @click="loadSession('/api/sessions/example')">Load example session</button>
+    </details>
   </main>
 </template>
 
@@ -207,5 +235,57 @@ const validateSession = () => {
 
 .session-details h2 {
   margin: 0;
+}
+
+.drill-list {
+  display: grid;
+  gap: var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.drill-card {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.drill-card h3 {
+  margin: 0;
+}
+
+.drill-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.add-drill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.add-drill .field {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.editor-header h1 {
+  margin: 0;
+}
+
+.editor-header p {
+  color: var(--color-text-muted);
+}
+
+.session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.development-tools {
+  margin-top: var(--space-8);
 }
 </style>
