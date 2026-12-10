@@ -14,5 +14,6 @@ public record DrillData (
     int requiredMiniGoals,
     int defaultDurationMinutes,
     Integer maxGoalkeepers,
-    boolean hasPlayerRequirements
+    boolean hasPlayerRequirements,
+    DiagramData diagram
 ) {}

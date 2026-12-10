@@ -3,9 +3,13 @@ import { ref, computed } from 'vue'
 
 const selectedPlayerColor = ref('blue')
 
-const props = defineProps({ layout: { type: String, required: true } })
+const props = defineProps({ layout: { type: String, required: true }, elements: { type: Array, required: true }})
 
-const emit = defineEmits(['update:layout'])
+const emit = defineEmits(['update:layout', 'update:elements'])
+
+const pitchGroup = ref(null)
+
+const placementHistory = ref([])
 
 const pitchViewBox = computed(() => {
     if (props.layout == "full") {
@@ -16,6 +20,28 @@ const pitchViewBox = computed(() => {
         return '0 0 60 30'
     }
 })
+
+const addPlayer = (event) => {
+    const matrix = pitchGroup.value.getScreenCTM() // transformation matrix describing how the SVG group's coordinates map onto the screen
+    if (!matrix) return // if the browser can't provide the transformation, stop the function
+    const point = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse()) // object representing the click's position
+    let maxX = 100
+    if (props.layout == 'half') {
+        maxX = 50
+    } else if (props.layout == 'goal-end') {
+        maxX = 30
+    }
+    if (point.x < 0 || point.x > maxX || point.y < 0 || point.y > 60) return
+    const player = {id: crypto.randomUUID(), type: 'player', x: point.x, y: point.y, color: selectedPlayerColor.value}
+    placementHistory.value.push([...props.elements])
+    emit('update:elements', [...props.elements, player])
+}
+
+const undoPlacement = () => {
+    if (placementHistory.value.length == 0) return
+    const previousElements = placementHistory.value.pop()
+    emit('update:elements', previousElements)
+}
 
 const pitchTransform = computed (() => {
     if (props.layout == "full") {
@@ -46,8 +72,8 @@ const pitchTransform = computed (() => {
             <option value="charcoal">Charcoal</option>
         </select>
     </label>
-    <svg class="pitch" :viewBox="pitchViewBox" role="img" aria-label="Football pitch diagram">
-        <g :transform="pitchTransform">
+    <svg class="pitch" :viewBox="pitchViewBox" role="img" aria-label="Football pitch diagram" @click="addPlayer">
+        <g ref="pitchGroup" :transform="pitchTransform">
             <rect class="pitch-surface" x="0" y="0" width="100" height="60"></rect>
             <rect class="pitch-marking" x="2" y="2" width="96" height="56"></rect>
 
@@ -62,9 +88,10 @@ const pitchTransform = computed (() => {
             <rect class="pitch-marking" x="93" y="22" width="5" height="16"></rect>
             <circle class="pitch-spot" cx="87" cy="30" r="0.4"></circle>
 
-            <circle cx="10" cy="30" r="2" :fill="'var(--color-player-' + selectedPlayerColor + ')'" stroke-width="0.4" stroke="white"></circle>
+            <circle :cx="element.x" :cy="element.y" r="2" :key="element.id" v-for="element in props.elements" :fill="'var(--color-player-' + element.color + ')'" stroke-width="0.4" stroke="white"></circle>
         </g>
     </svg>
+    <button type="button" class="button" @click="undoPlacement()" :disabled="placementHistory.length === 0">Undo placement</button>
 </template>
 
 <style scoped>
@@ -72,6 +99,7 @@ const pitchTransform = computed (() => {
     display: block;
     width: 100%;
     max-height: 32rem;
+    cursor: crosshair;
 }
 
 .pitch-surface {

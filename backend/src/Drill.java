@@ -21,6 +21,9 @@ public class Drill {
     private String suitablePhases;
     private String instructions;
 
+    // Diagram
+    private DiagramData diagram = null; // null if no diagram
+
     //Constructor
     public Drill (String name, int minOutfieldPlayers, int maxOutfieldPlayers, int minGoalkeepers, Integer maxGoalkeepers, int requiredMiniGoals) {
         UUID id = UUID.randomUUID();
@@ -69,6 +72,7 @@ public class Drill {
         drillCopy.defaultDurationMinutes = defaultDurationMinutes;
         drillCopy.focusTags = focusTags;
         drillCopy.suitablePhases = suitablePhases;
+        drillCopy.diagram = diagram;
         return drillCopy;
     }
 
@@ -89,6 +93,7 @@ public class Drill {
         restoredDrill.defaultDurationMinutes = data.defaultDurationMinutes();
         restoredDrill.focusTags = data.focusTags();
         restoredDrill.suitablePhases = data.suitablePhases();
+        restoredDrill.diagram = data.diagram();
         return restoredDrill;
     }
 
@@ -107,6 +112,10 @@ public class Drill {
 
     public UUID getSourceDrillId() {
         return sourceDrillId;
+    }
+
+    public DiagramData getDiagram() {
+        return diagram;
     }
 
     // Setters

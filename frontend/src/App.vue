@@ -205,7 +205,7 @@ const removeDiagram = (drill) => {
 
         <button class="button" v-if="!drill.diagram" @click="addDiagram(drill)">Add diagram</button>
         <div v-else class="diagram-editor">
-          <PitchDiagram v-model:layout="drill.diagram.layout" />
+          <PitchDiagram v-model:layout="drill.diagram.layout" v-model:elements="drill.diagram.elements" />
           <button class="button" @click="removeDiagram(drill)">Remove diagram</button>
         </div>
       
