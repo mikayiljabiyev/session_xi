@@ -15,7 +15,9 @@ const activeTool = ref('player')
 const selectedPlayerColor = ref('blue')
 const selectedElementId = ref(null)
 const dragState = ref(null)
-const placementHistory = ref([])
+const undoHistory = ref([])
+const redoHistory = ref([])
+
 
 // SVG element reference
 const pitchGroup = ref(null)
@@ -74,13 +76,26 @@ const addPlayer = (event) => {
         y: point.y,
         color: selectedPlayerColor.value
     }
-    placementHistory.value.push([...props.elements])
+    undoHistory.value.push(captureDiagram())
+    redoHistory.value = []
     emit('update:elements', [...props.elements, player])
 }
 
 const selectElement = (id) => {
     if (activeTool.value !== 'select') return
     selectedElementId.value = id
+}
+
+const deleteSelectedElement = () => {
+    if (dragState.value !== null || selectedElementId.value == null) return
+    const remainingElements = props.elements.filter(
+        element => element.id !== selectedElementId.value // keep every element whose condition returns true except the selected one
+    )
+    if (remainingElements.length == props.elements.length) return
+    undoHistory.value.push(captureDiagram())
+    redoHistory.value = []
+    emit('update:elements', remainingElements)
+    selectedElementId.value = null
 }
 
 const handlePitchClick = (event) => {
@@ -103,7 +118,10 @@ const startDrag = (event, element) => {
         id: element.id, 
         pointerId: event.pointerId, 
         offsetX: point.x - element.x, 
-        offsetY: point.y - element.y
+        offsetY: point.y - element.y,
+        beforeDiagram: captureDiagram(), // the complete diagram before moving
+        startX: element.x, // original horizontal position
+        startY: element.y // original vertical position
     }
     // keep receiving pointer events when the pointer leaves the marker
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -137,25 +155,61 @@ const dragElement = (event) => {
 }
 
 const endDrag = (event) => {
-    if (dragState.value == null) return
-    if (event.pointerId == dragState.value.pointerId) {
-        dragState.value = null
+    if (dragState.value == null || dragState.value.pointerId !== event.pointerId) return
+    const movedElement = props.elements.find(
+        element => element.id === dragState.value.id // check each element and return the first matching one; if there's no match, return undefined
+    )
+    if (movedElement) {
+        if (movedElement.x !== dragState.value.startX || movedElement.y !== dragState.value.startY) {
+            undoHistory.value.push(dragState.value.beforeDiagram)
+            redoHistory.value = []
+        }
     }
+    dragState.value = null
+}
+
+// history
+const captureDiagram = () => {
+    return {layout: props.layout, elements: props.elements.map(element => ({ ...element }))}
+}
+
+const restoreDiagram = (snapshot) => {
+    emit('update:layout', snapshot.layout)
+    emit('update:elements', snapshot.elements.map(element => ({ ...element })))
+    selectedElementId.value = null
+}
+
+const changeLayout = (layout) => {
+    if (dragState.value !== null || layout === props.layout) return
+    undoHistory.value.push(captureDiagram())
+    redoHistory.value = []
+    selectedElementId.value = null
+    emit('update:layout', layout)
 }
 
 // undo
-const undoPlacement = () => {
-    if (placementHistory.value.length == 0) return
-    const previousElements = placementHistory.value.pop()
-    selectedElementId.value = null
-    emit('update:elements', previousElements)
+const undoEdit = () => {
+    if (undoHistory.value.length == 0 || dragState.value !== null) return
+    redoHistory.value.push(captureDiagram())
+    const previousDiagram = undoHistory.value.pop()
+    restoreDiagram(previousDiagram)
+
+}
+
+// redo
+const redoEdit = () => {
+    if (redoHistory.value.length == 0 || dragState.value !== null) return
+    undoHistory.value.push(captureDiagram())
+    const previousDiagram = redoHistory.value.pop()
+    restoreDiagram(previousDiagram)
+
 }
 
 </script>
 
 <template>
     <label class="field">Pitch layout    
-        <select :value="props.layout" @change="emit('update:layout', $event.target.value)">
+        <select :value="props.layout" @change="changeLayout($event.target.value)" :disabled="dragState !== null">
             <option value="full">Full pitch</option>
             <option value="half">Half pitch</option>
             <option value="goal-end">Goal end</option>
@@ -211,7 +265,9 @@ const undoPlacement = () => {
             ></circle>
         </g>
     </svg>
-    <button type="button" class="button" @click="undoPlacement()" :disabled="placementHistory.length === 0">Undo placement</button>
+    <button type="button" class="button" @click="undoEdit()" :disabled="undoHistory.length === 0 || dragState !== null">Undo</button>
+    <button type="button" class="button" @click="redoEdit()" :disabled="redoHistory.length === 0 || dragState !== null">Redo</button>
+    <button type="button" class="button" @click="deleteSelectedElement()" :disabled="selectedElementId === null || dragState !== null">Delete selected</button>
 </template>
 
 <style scoped>
