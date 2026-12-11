@@ -27,9 +27,13 @@
     --color-pitch-marking: #ffffff;
 
     --color-player-blue: #2563eb;
-    --color-player-orange: #ea580c;
     --color-player-yellow: #facc15;
     --color-player-purple: #9333ea;
     --color-player-white: #ffffff;
     --color-player-charcoal: #1f2937;
+
+    --color-cone: #ea580c;
+
+    --color-ball: #ffffff;
+    --color-ball-detail: #1f2937;
 }

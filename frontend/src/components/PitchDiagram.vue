@@ -54,7 +54,13 @@ const getPitchPoint = (event) => {
 }
 
 // placement and selection
-const addPlayer = (event) => {
+const addElement = (event) => {
+    let color = 'white'
+    if (activeTool.value == 'player') {
+        color = selectedPlayerColor.value
+    } else if (activeTool.value == 'cone') {
+        color = 'orange'
+    }
     const point = getPitchPoint(event)
     if (!point) return
     let maxX = 100
@@ -69,16 +75,16 @@ const addPlayer = (event) => {
         point.y < 0 ||
         point.y > 60) return
     
-    const player = {
+    const element = {
         id: crypto.randomUUID(),
-        type: 'player',
+        type: activeTool.value,
         x: point.x,
         y: point.y,
-        color: selectedPlayerColor.value
+        color: color
     }
     undoHistory.value.push(captureDiagram())
     redoHistory.value = []
-    emit('update:elements', [...props.elements, player])
+    emit('update:elements', [...props.elements, element])
 }
 
 const selectElement = (id) => {
@@ -99,8 +105,8 @@ const deleteSelectedElement = () => {
 }
 
 const handlePitchClick = (event) => {
-    if (activeTool.value == 'player') {
-        addPlayer(event)
+    if (activeTool.value == 'player' || activeTool.value == 'cone' || activeTool.value == 'ball') {
+        addElement(event)
     } else {
         selectedElementId.value = null
     }
@@ -218,7 +224,6 @@ const redoEdit = () => {
     <label class="field">Player color
         <select v-model="selectedPlayerColor">
             <option value="blue">Blue</option>
-            <option value="orange">Orange</option>
             <option value="yellow">Yellow</option>
             <option value="purple">Purple</option>
             <option value="white">White</option>
@@ -228,6 +233,8 @@ const redoEdit = () => {
         <label class="field">Tool
         <select v-model="activeTool">
             <option value="player">Player</option>
+            <option value="cone">Cone</option>
+            <option value="ball">Ball</option>
             <option value="select">Select</option>
         </select>
     </label>
@@ -246,23 +253,50 @@ const redoEdit = () => {
             <rect class="pitch-marking" x="82" y="12" width="16" height="36"></rect>
             <rect class="pitch-marking" x="93" y="22" width="5" height="16"></rect>
             <circle class="pitch-spot" cx="87" cy="30" r="0.4"></circle>
-
-            <circle
-                class="player-marker"
-                :cx="element.x"
-                :cy="element.y"
-                r="2" 
+            <g
+                :transform="'translate(' + element.x + ' ' + element.y + ')'"
                 :key="element.id"
-                v-for="element in props.elements" 
-                :fill="'var(--color-player-' + element.color + ')'" 
-                :stroke-width="selectedElementId === element.id ? 1 : 0.4" stroke="white" 
+                v-for="element in props.elements"
                 @click.stop="selectElement(element.id)"
                 @pointerdown.stop="startDrag($event, element)"
                 @pointermove="dragElement"
                 @pointerup="endDrag"
                 @pointercancel="endDrag"
                 @lostpointercapture="endDrag"
-            ></circle>
+                class="diagram-element">
+                <circle
+                    v-if="element.type === 'player'"
+                    cx="0"
+                    cy="0"
+                    r="2" 
+                    :fill="'var(--color-player-' + element.color + ')'" 
+                    :stroke-width="selectedElementId === element.id ? 1 : 0.4"
+                    stroke="white" 
+                ></circle>
+                <polygon
+                    v-else-if="element.type === 'cone'"
+                    points="0, -2 -1.6,1.5 1.6,1.5"
+                    fill="var(--color-cone)"
+                    :stroke-width="selectedElementId === element.id ? 1 : 0.4"
+                    stroke="white"
+                ></polygon>
+                <g v-else-if="element.type === 'ball'">
+                    <circle
+                        cx="0"
+                        cy="0"
+                        r="1.2"
+                        fill="var(--color-ball)"
+                        stroke="var(--color-ball-detail)"
+                        :stroke-width="selectedElementId === element.id ? 0.6 : 0.3"
+                    ></circle>
+                    <circle
+                        cx="0"
+                        cy="0"
+                        r="0.4"
+                        fill="var(--color-ball-detail)"
+                    ></circle>
+                </g>
+            </g>
         </g>
     </svg>
     <button type="button" class="button" @click="undoEdit()" :disabled="undoHistory.length === 0 || dragState !== null">Undo</button>
@@ -292,7 +326,7 @@ const redoEdit = () => {
     fill: var(--color-pitch-marking);
 }
 
-.player-marker {
+.diagram-element {
     /* handle marker drags ourselves instead of starting touch scrolling */
     touch-action: none;
 }
