@@ -14,6 +14,7 @@ const newDrillName = ref('')
 const loadStatus = ref('')
 const saveStatus = ref('')
 const backendStatus = ref('Not checked')
+const editorVersion = ref(0)
 
 // session summary
 const totalDurationMinutes = computed(() => {
@@ -160,6 +161,7 @@ const loadSession = async (url) => {
       })
     }
     drills.value = loadedDrills
+    editorVersion.value++
     loadStatus.value = "Session loaded"
   } catch (error) {
     loadStatus.value = error.message
@@ -243,7 +245,7 @@ const checkBackend = async () => {
 
         <button class="button" v-if="!drill.diagram" @click="addDiagram(drill)">Add diagram</button>
         <div v-else class="diagram-editor">
-          <PitchDiagram v-model:layout="drill.diagram.layout" v-model:elements="drill.diagram.elements" />
+          <PitchDiagram v-model:layout="drill.diagram.layout" :key="drill.id + '-' + editorVersion" v-model:elements="drill.diagram.elements" />
           <button class="button" @click="removeDiagram(drill)">Remove diagram</button>
         </div>
       
