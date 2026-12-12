@@ -22,10 +22,11 @@ public class TrainingPlanStorageTest {
         trainingPlan.setTitle("Title");
         trainingPlan.setObjective("Objective");
         
-        DiagramElementData bluePlayer = new DiagramElementData(UUID.randomUUID(), "player", 10.5, 20, "blue");
-        DiagramElementData orangePlayer = new DiagramElementData(UUID.randomUUID(), "player", 25, 40.5, "orange");
-        
-        DiagramData diagramData = new DiagramData("half", List.of(bluePlayer, orangePlayer));
+        DiagramElementData bluePlayer = new DiagramElementData(UUID.randomUUID(), "player", 10.5, 20, "blue", null, null);
+        DiagramElementData orangePlayer = new DiagramElementData(UUID.randomUUID(), "player", 25, 40.5, "orange", null, null);
+        DiagramElementData movementArrow = new DiagramElementData(UUID.randomUUID(), "movement-arrow", 10, 20, "white", 15.5, -8.0);
+
+        DiagramData diagramData = new DiagramData("half", List.of(bluePlayer, orangePlayer, movementArrow));
 
         DrillData data = new DrillData(
             UUID.randomUUID(), null, "Test drill", "Original instructions", null, null, 6, 10, 1, 2, 15, 3, true, diagramData

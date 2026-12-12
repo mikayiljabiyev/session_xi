@@ -5,5 +5,7 @@ public record DiagramElementData(
     String type,
     double x,
     double y,
-    String color
+    String color,
+    Double dx,
+    Double dy
 ) {}

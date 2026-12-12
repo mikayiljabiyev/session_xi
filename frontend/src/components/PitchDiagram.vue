@@ -73,7 +73,8 @@ const addElement = (event) => {
         point.x < 0 ||
         point.x > maxX ||
         point.y < 0 ||
-        point.y > 60) return
+        point.y > 60
+    ) return
     
     const element = {
         id: crypto.randomUUID(),
@@ -107,8 +108,89 @@ const deleteSelectedElement = () => {
 const handlePitchClick = (event) => {
     if (activeTool.value == 'player' || activeTool.value == 'cone' || activeTool.value == 'ball') {
         addElement(event)
+    } else if (activeTool.value == 'passing-arrow' || activeTool.value == 'movement-arrow') {
+        handleArrowClick(event)
     } else {
         selectedElementId.value = null
+    }
+}
+
+const handleElementClick = (event, element) => {
+    if (isArrowTool.value) {
+        handleArrowClick(event)
+    } else {
+        selectElement(element.id)
+    }
+}
+
+// arrows
+const arrowStart = ref(null)
+const arrowPreviewPoint = ref(null)
+
+const handleArrowClick = (event) => {
+    if (dragState.value !== null) return
+    const point = getPitchPoint(event)
+    if (!point) return
+    let maxX = 100
+    if (props.layout == 'half') {
+        maxX = 50
+    } else if (props.layout == 'goal-end') {
+        maxX = 30
+    }
+    if (
+        point.x < 0 ||
+        point.x > maxX ||
+        point.y < 0 ||
+        point.y > 60
+    ) return
+    if (arrowStart.value == null) {
+        arrowStart.value = { x: point.x, y: point.y }
+        arrowPreviewPoint.value = { x: point.x, y: point.y }
+        return
+    }
+    const dx = point.x - arrowStart.value.x
+    const dy = point.y - arrowStart.value.y
+    if (Math.hypot(dx, dy) < 1) return // reject an arrow shorter than one pitch unit
+    const arrow = {id: crypto.randomUUID(), type: activeTool.value, x: arrowStart.value.x, y: arrowStart.value.y, dx: dx, dy: dy, color: 'white'}
+    undoHistory.value.push(captureDiagram())
+    redoHistory.value = []
+    emit('update:elements', [...props.elements, arrow])
+    cancelArrow()
+}
+
+const cancelArrow = () => {
+    arrowStart.value = null
+    arrowPreviewPoint.value = null
+}
+
+const getArrowAngle = (element) => {
+    return Math.atan2(element.dy, element.dx) * 180 / Math.PI // direction from the arrow's displacement in degrees
+}
+
+const isArrowTool = computed(() => {
+    return activeTool.value == 'movement-arrow' || activeTool.value == 'passing-arrow'
+})
+
+const updateArrowPreview = (event) => {
+    if (!isArrowTool.value || arrowStart.value === null) return
+    const point = getPitchPoint(event)
+    if (!point) return
+    let maxX = 100
+    if (props.layout == 'half') {
+        maxX = 50
+    } else if (props.layout == 'goal-end') {
+        maxX = 30
+    }
+    if (
+        point.x < 0 ||
+        point.x > maxX ||
+        point.y < 0 ||
+        point.y > 60
+    ) {
+        arrowPreviewPoint.value = null
+        return
+    } else {
+        arrowPreviewPoint.value = {x: point.x, y: point.y}
     }
 }
 
@@ -136,6 +218,14 @@ const startDrag = (event, element) => {
 const dragElement = (event) => {
     if (dragState.value == null) return
     if (event.pointerId !== dragState.value.pointerId) return
+    const draggedElement = props.elements.find(
+        element => element.id === dragState.value.id // find the dragged element using its id
+    )
+    if (!draggedElement) return
+
+    const dx = draggedElement.dx ?? 0
+    const dy = draggedElement.dy ?? 0
+
     const point = getPitchPoint(event)
     if (point == null) return
     const x = point.x - dragState.value.offsetX
@@ -148,8 +238,15 @@ const dragElement = (event) => {
         maxX = 30
     }
 
-    const boundedX = Math.max(0, Math.min(maxX, x))
-    const boundedY = Math.max(0, Math.min(60, y))
+    const minStartX = Math.max(0, -dx)
+    const maxStartX = Math.min(maxX, maxX - dx)
+    const minStartY = Math.max(0, -dy)
+    const maxStartY = Math.min(60, 60 - dy)
+
+    if (minStartX > maxStartX || minStartY > maxStartY) return
+
+    const boundedX = Math.max(minStartX, Math.min(maxStartX, x))
+    const boundedY = Math.max(minStartY, Math.min(maxStartY, y))
 
     // replace the moved element without mutating objects held in undo history
     const elements = props.elements.map((element) => {
@@ -180,6 +277,7 @@ const captureDiagram = () => {
 }
 
 const restoreDiagram = (snapshot) => {
+    cancelArrow()
     emit('update:layout', snapshot.layout)
     emit('update:elements', snapshot.elements.map(element => ({ ...element })))
     selectedElementId.value = null
@@ -187,6 +285,7 @@ const restoreDiagram = (snapshot) => {
 
 const changeLayout = (layout) => {
     if (dragState.value !== null || layout === props.layout) return
+    cancelArrow()
     undoHistory.value.push(captureDiagram())
     redoHistory.value = []
     selectedElementId.value = null
@@ -231,14 +330,29 @@ const redoEdit = () => {
         </select>
     </label>
         <label class="field">Tool
-        <select v-model="activeTool">
+        <select v-model="activeTool" @change="cancelArrow()">
             <option value="player">Player</option>
             <option value="cone">Cone</option>
             <option value="ball">Ball</option>
+            <option value="movement-arrow">Movement arrow</option>
+            <option value="passing-arrow">Passing arrow</option>
             <option value="select">Select</option>
         </select>
     </label>
-    <svg class="pitch" :viewBox="pitchViewBox" role="img" aria-label="Football pitch diagram" @click="handlePitchClick">
+    <div v-if="isArrowTool" role="status">
+        <p v-if="!arrowStart">Click the pitch to choose where the arrow starts.</p>
+        <p v-else>Now click where the arrow should end, or choose Cancel arrow.</p>
+    </div>
+    
+    <svg
+        class="pitch" 
+        :viewBox="pitchViewBox" 
+        role="img" 
+        aria-label="Football pitch diagram" 
+        @click="handlePitchClick"
+        @pointermove="updateArrowPreview"
+        @pointerleave="arrowPreviewPoint = null"
+        >
         <g ref="pitchGroup" :transform="pitchTransform">
             <rect class="pitch-surface" x="0" y="0" width="100" height="60"></rect>
             <rect class="pitch-marking" x="2" y="2" width="96" height="56"></rect>
@@ -257,7 +371,7 @@ const redoEdit = () => {
                 :transform="'translate(' + element.x + ' ' + element.y + ')'"
                 :key="element.id"
                 v-for="element in props.elements"
-                @click.stop="selectElement(element.id)"
+                @click.stop="handleElementClick($event, element)"
                 @pointerdown.stop="startDrag($event, element)"
                 @pointermove="dragElement"
                 @pointerup="endDrag"
@@ -296,12 +410,51 @@ const redoEdit = () => {
                         fill="var(--color-ball-detail)"
                     ></circle>
                 </g>
+                <g
+                    v-else-if="element.type === 'movement-arrow' || element.type === 'passing-arrow'"
+                >
+                    <line
+                        x1="0"
+                        y1="0" 
+                        :x2="element.dx" 
+                        :y2="element.dy" 
+                        stroke="var(--color-arrow)" 
+                        :stroke-width="selectedElementId === element.id ? 1 : 0.5"
+                        :stroke-dasharray="element.type === 'passing-arrow' ? '2 1' : 'none'"
+                    ></line>
+                    <polygon
+                        points="0,0 -2,-1 -2,1"
+                        fill="var(--color-arrow)"
+                        :transform="'translate(' + element.dx + ' ' + element.dy + ') rotate(' + getArrowAngle(element) + ')'"
+                    ></polygon>
+                </g>
+            </g>
+            <g v-if="arrowStart" pointer-events="none">
+                <circle
+                    :cx="arrowStart.x"
+                    :cy="arrowStart.y"
+                    r="0.7"
+                    fill="var(--color-arrow)"
+                ></circle>
+                <line
+                    v-if="arrowPreviewPoint"
+                    :x1="arrowStart.x"
+                    :y1="arrowStart.y"
+                    :x2="arrowPreviewPoint.x"
+                    :y2="arrowPreviewPoint.y"
+                    stroke="var(--color-arrow)"
+                    stroke-width="0.5"
+                    opacity="0.6"
+                    :stroke-dasharray="activeTool === 'passing-arrow' ? '2 1' : 'none'"
+                ></line>
             </g>
         </g>
+
     </svg>
     <button type="button" class="button" @click="undoEdit()" :disabled="undoHistory.length === 0 || dragState !== null">Undo</button>
     <button type="button" class="button" @click="redoEdit()" :disabled="redoHistory.length === 0 || dragState !== null">Redo</button>
     <button type="button" class="button" @click="deleteSelectedElement()" :disabled="selectedElementId === null || dragState !== null">Delete selected</button>
+    <button type="button" class="button" @click="cancelArrow()" v-if="arrowStart">Cancel arrow</button>
 </template>
 
 <style scoped>
