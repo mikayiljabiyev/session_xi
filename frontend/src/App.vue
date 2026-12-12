@@ -101,6 +101,9 @@ const validateSession = () => {
     if (!Number.isInteger(entry.durationMinutes) || entry.durationMinutes <= 0) {
       return entry.name + " needs a positive whole-number duration."
     }
+    if (entry.name.trim() === '') {
+      return 'Every drill needs a name.'
+    }
   }
   return ""
 }
@@ -242,6 +245,10 @@ const checkBackend = async () => {
     <ol class="drill-list">
       <li v-for="(drill, index) in drills" :key="drill.id" class="card drill-card">
         <h3>{{ index + 1 }}. {{ drill.name }}</h3>
+        <div class="field">
+          <label :for="'drill-name-' + drill.id">Drill name</label>
+          <input :id="'drill-name-' + drill.id" v-model.trim="drill.name">
+        </div>
 
         <button class="button" v-if="!drill.diagram" @click="addDiagram(drill)">Add diagram</button>
         <div v-else class="diagram-editor">
