@@ -11,7 +11,8 @@
     "lint": "run-s \"lint:*\"",
     "lint:oxlint": "oxlint . --fix",
     "lint:eslint": "eslint . --fix --cache",
-    "format": "prettier --write --experimental-cli src/"
+    "format": "prettier --write --experimental-cli src/",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "pdfmake": "^0.3.16",
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@vitejs/plugin-vue": "^6.0.8",
     "@vue/test-utils": "^2.6.0",
     "eslint": "^10.10.0",

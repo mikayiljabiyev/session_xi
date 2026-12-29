@@ -1,0 +1,22 @@
+[Unit]
+Description=Session XI API
+After=network.target
+
+[Service]
+User=session-xi
+WorkingDirectory=/opt/session-xi
+EnvironmentFile=/etc/session-xi.env
+Environment=XI_HOST=127.0.0.1 XI_DB=/var/lib/session-xi/sessions.sqlite PORT=7070
+StateDirectory=session-xi
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/java -cp backend/target/classes:backend/target/dependency/* WebServer
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

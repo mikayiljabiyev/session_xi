@@ -1,3 +1,4 @@
+import process from 'node:process'
 import { fileURLToPath, URL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -5,7 +6,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 
-const proxy = { '/api': 'http://127.0.0.1:7070' }
+const proxy = { '/api': process.env.XI_TEST_API || 'http://127.0.0.1:7070' }
 export default defineConfig({
   plugins: [
     vue(),

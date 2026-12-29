@@ -44,7 +44,7 @@ Drafts use an account-specific key obtained after login. Offline packs use a sep
 
 ## Data and upgrades
 
-Run `python3 backend/backup.py backend/sessions.sqlite /path/to/new-backup.sqlite` from the repository root. Use a private location outside the repository and a new filename each time. The script uses the SQLite backup API, strips login records from the snapshot and verifies database integrity. Protect the file as sensitive data. For restoration, stop the server and set `XI_DB` to a working copy of the backup. Schedule backups separately on the host.
+Run `python3 backend/backup.py backend/sessions.sqlite /path/to/new-backup.sqlite` from the repository root. Use a private location outside the repository and a new filename each time. The script uses the SQLite backup API, strips login records and recovery codes from the snapshot and verifies database integrity. Protect the file as sensitive data. For restoration, stop the server and set `XI_DB` to a working copy of the backup. See the [hosting and recovery guide](release.md) for scheduled snapshots, retention and the local HTTPS rehearsal.
 
 Upgrading expires the old plaintext login records. Existing plans and accounts stay in place. New login tokens are stored as digests, expire after seven days and idle out after one day. Account throttling and audit events are process-local. Collect the API logs and enforce traffic limits at the proxy. Weekly Dependabot checks are configured for Maven and npm when the repository is hosted on GitHub with Dependabot enabled.
 

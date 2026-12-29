@@ -15,6 +15,7 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
       - run: mvn -B -ntp -f backend/pom.xml verify
+      - run: python3 -m unittest discover -s backend -p test_backup.py
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -32,3 +33,12 @@ jobs:
       - run: npx --no-install oxlint . && npx --no-install eslint .
       - run: npm test
       - run: npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+      - run: mvn -B -ntp -f ../backend/pom.xml compile dependency:copy-dependencies -DincludeScope=runtime
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm run test:e2e

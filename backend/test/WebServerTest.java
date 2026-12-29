@@ -4,6 +4,13 @@ import java.net.http.*;
 import org.junit.jupiter.api.Test;
 
 class WebServerTest {
+    @Test void publicOriginMustBeExact() {
+        assertTrue(WebServer.validOrigin("https://training.example.org:8443"));
+        for (String invalid : new String[]{"http://localhost", "https://example.org/",
+                "https://example.org/path", "https://a@example.org", "https://example.org?x"})
+            assertFalse(WebServer.validOrigin(invalid));
+    }
+
     @Test void apiLoginAndLogout() throws Exception {
         var store = new CoachStore(":memory:");
         var app = WebServer.create(store).start("127.0.0.1", 0);
@@ -50,6 +57,9 @@ class WebServerTest {
                 .DELETE().build();
             assertEquals(204,client.send(discard,text).statusCode());
             assertEquals("[]",client.send(drafts,text).body());
+            var staleTab = HttpRequest.newBuilder(base.resolve("teams"))
+                .header("Cookie",token).header("X-XI-Coach","oldcoach").build();
+            assertEquals(409,client.send(staleTab,text).statusCode());
             var logout = HttpRequest.newBuilder(base.resolve("logout"))
                 .header("Cookie",token).header("X-Session-XI","1").POST(HttpRequest.BodyPublishers.noBody()).build();
             assertEquals(204,client.send(logout,text).statusCode());

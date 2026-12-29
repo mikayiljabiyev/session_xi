@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 
 // component inputs and events
 const props = defineProps({
@@ -21,7 +21,21 @@ const selected = computed(() => props.elements.find((e) => e.id === selectedElem
 const zoom = ref(1),
   scroller = ref(null),
   pan = ref(null)
+const tapMove = ref(false)
+async function setZoom(value) {
+  const box = scroller.value
+  const centerX = (box.scrollLeft + box.clientWidth / 2) / box.scrollWidth
+  const centerY = (box.scrollTop + box.clientHeight / 2) / box.scrollHeight
+  zoom.value = Math.min(3, Math.max(1, value))
+  if (zoom.value === 1 && activeTool.value === 'pan') activeTool.value = 'select'
+  await nextTick()
+  box.scrollTo(
+    centerX * box.scrollWidth - box.clientWidth / 2,
+    centerY * box.scrollHeight - box.clientHeight / 2,
+  )
+}
 function startPan(e) {
+  if (!e.isPrimary) return
   if (activeTool.value !== 'pan' || props.readonly) return
   pan.value = { x: e.clientX + scroller.value.scrollLeft, y: e.clientY + scroller.value.scrollTop }
   scroller.value.setPointerCapture(e.pointerId)
@@ -56,11 +70,13 @@ function validLabel(type) {
   return !problem.value
 }
 watch(activeTool, () => {
+  tapMove.value = false
   selectedElementId.value = null
   cancelArrow()
   problem.value = ''
 })
 watch(selectedElementId, () => {
+  tapMove.value = false
   if (selected.value) {
     shirt.value = selected.value.number ?? ''
     note.value = selected.value.label || ''
@@ -158,6 +174,14 @@ const deleteSelectedElement = () => {
 
 const handlePitchClick = (event) => {
   if (props.readonly || activeTool.value === 'pan') return
+  if (tapMove.value && selected.value) {
+    const point = getPitchPoint(event)
+    if (point) {
+      moveMarker(selected.value, point.x, point.y)
+      tapMove.value = false
+    }
+    return
+  }
   if (props.elements.length >= 200 && activeTool.value !== 'select') {
     problem.value = 'This step has 200 elements.'
     return
@@ -173,7 +197,7 @@ const handlePitchClick = (event) => {
 
 const handleElementClick = (event, element) => {
   if (props.readonly) return
-  if (isArrowTool.value) {
+  if (tapMove.value || isArrowTool.value) {
     handlePitchClick(event)
   } else {
     selectElement(element.id)
@@ -256,7 +280,7 @@ const updateArrowPreview = (event) => {
 
 // dragging
 const startDrag = (event, element) => {
-  if (props.readonly || activeTool.value !== 'select') return
+  if (props.readonly || tapMove.value || activeTool.value !== 'select') return
   if (!event.isPrimary || event.button !== 0) return // ignore non-primary pointers and buttons other than the main button
   const point = getPitchPoint(event)
   if (!point) return
@@ -283,13 +307,16 @@ const dragElement = (event) => {
   )
   if (!draggedElement) return
 
-  const dx = draggedElement.dx ?? 0
-  const dy = draggedElement.dy ?? 0
-
   const point = getPitchPoint(event)
   if (point == null) return
   const x = point.x - dragState.value.offsetX
   const y = point.y - dragState.value.offsetY
+  moveMarker(draggedElement, x, y)
+}
+
+function moveMarker(draggedElement, x, y) {
+  const dx = draggedElement.dx ?? 0
+  const dy = draggedElement.dy ?? 0
 
   let maxX = 100
   if (props.layout == 'half') {
@@ -308,9 +335,13 @@ const dragElement = (event) => {
   const boundedX = Math.max(minStartX, Math.min(maxStartX, x))
   const boundedY = Math.max(minStartY, Math.min(maxStartY, y))
 
+  if (!dragState.value) {
+    undoHistory.value.push(captureDiagram())
+    redoHistory.value = []
+  }
   // replace the moved element without mutating objects held in undo history
   const elements = props.elements.map((element) => {
-    if (element.id !== dragState.value.id) return element
+    if (element.id !== draggedElement.id) return element
     return { ...element, x: boundedX, y: boundedY }
   })
 
@@ -319,6 +350,12 @@ const dragElement = (event) => {
 
 const endDrag = (event) => {
   if (dragState.value == null || dragState.value.pointerId !== event.pointerId) return
+  if (event.type === 'pointercancel') {
+    const original = dragState.value.beforeDiagram
+    dragState.value = null
+    restoreDiagram(original)
+    return
+  }
   const movedElement = props.elements.find(
     (element) => element.id === dragState.value.id, // check each element and return the first matching one; if there's no match, return undefined
   )
@@ -433,13 +470,22 @@ const redoEdit = () => {
     </div>
     <p v-if="problem" role="alert">{{ problem }}</p>
   </div>
-  <div v-if="!readonly" class="actions">
-    <button aria-label="Zoom out" :disabled="zoom <= 1" @click="zoom -= 0.25">−</button>
-    <button @click="zoom = 1">{{ zoom * 100 }}% · Fit</button>
-    <button aria-label="Zoom in" :disabled="zoom >= 3" @click="zoom += 0.25">+</button>
+  <div v-if="!readonly" class="actions pitch-actions">
+    <button :aria-pressed="activeTool === 'select'" @click="activeTool = 'select'">Select</button>
+    <button aria-label="Zoom out" :disabled="zoom <= 1" @click="setZoom(zoom - 0.25)">−</button>
+    <button @click="setZoom(1)">{{ zoom * 100 }}% · Fit</button>
+    <button aria-label="Zoom in" :disabled="zoom >= 3" @click="setZoom(zoom + 0.25)">+</button>
     <button v-if="zoom > 1" :class="{ primary: activeTool === 'pan' }" @click="activeTool = 'pan'">
       Pan
     </button>
+  </div>
+  <div v-if="!readonly && selected" class="actions">
+    <button :aria-pressed="tapMove" @click="tapMove = !tapMove">
+      {{ tapMove ? 'Cancel move' : 'Move by tap' }}
+    </button>
+    <small role="status">{{
+      tapMove ? 'Tap the new position on the pitch.' : 'Drag the marker or choose Move by tap.'
+    }}</small>
   </div>
   <div
     class="viewport"
@@ -503,6 +549,16 @@ const redoEdit = () => {
           @lostpointercapture="endDrag"
           class="diagram-element"
         >
+          <circle
+            v-if="
+              !readonly &&
+              activeTool === 'select' &&
+              ['player', 'cone', 'ball', 'goal', 'mini-goal'].includes(element.type)
+            "
+            class="touch-target"
+            r="3.6"
+            fill="transparent"
+          />
           <rect
             v-if="element.type === 'zone'"
             :x="Math.min(0, element.dx)"
@@ -665,6 +721,34 @@ const redoEdit = () => {
 }
 .static {
   pointer-events: none;
+}
+.pitch-actions button[aria-pressed='true'] {
+  background: #116345;
+  color: white;
+}
+.touch-target {
+  display: none;
+}
+@media (pointer: coarse) {
+  .touch-target {
+    display: block;
+  }
+}
+@media (max-width: 600px) {
+  .pitch-actions {
+    gap: 0.3rem;
+  }
+  .pitch-actions button {
+    padding: 0.4rem;
+    min-width: 44px;
+  }
+  .tools.tools {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .tools label {
+    min-width: 0;
+  }
 }
 .tools {
   display: grid;

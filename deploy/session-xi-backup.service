@@ -1,0 +1,15 @@
+[Unit]
+Description=Take and verify a private Session XI database snapshot
+After=session-xi.service
+
+[Service]
+Type=oneshot
+User=session-xi
+UMask=0077
+StateDirectory=session-xi-backups
+StateDirectoryMode=0700
+ExecStart=/usr/bin/python3 /opt/session-xi/backend/backup.py /var/lib/session-xi/sessions.sqlite /var/lib/session-xi-backups --rotate 14
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict

@@ -15,12 +15,19 @@ public class WebServer {
     record Restore(int version,int revision) {}
     record Visibility(int revision, boolean published) {}
 
+    static boolean validOrigin(String value) {
+        URI uri = URI.create(value);
+        return "https".equals(uri.getScheme()) && uri.getHost() != null
+            && uri.getRawUserInfo() == null && uri.getPort() != 0 && uri.getPort() <= 65535
+            && value.equals("https://" + uri.getHost() + (uri.getPort() < 0 ? "" : ":" + uri.getPort()));
+    }
+
     public static void main(String[] args) throws Exception {
         String host = System.getenv().getOrDefault("XI_HOST", "127.0.0.1");
         if (ORIGIN == null && !java.net.InetAddress.getByName(host).isLoopbackAddress())
             throw new IllegalStateException("Set XI_ORIGIN to the HTTPS public origin behind your TLS proxy.");
-        if (ORIGIN != null && (!ORIGIN.startsWith("https://") || URI.create(ORIGIN).getHost()==null))
-            throw new IllegalStateException("XI_ORIGIN must use HTTPS.");
+        if (ORIGIN != null && !validOrigin(ORIGIN))
+            throw new IllegalStateException("XI_ORIGIN must be an HTTPS origin without a path or trailing slash.");
         Path file = Path.of(System.getenv().getOrDefault("XI_DB", "sessions.sqlite"));
         if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
             var permissions = PosixFilePermissions.fromString("rw-------");
@@ -55,6 +62,7 @@ public class WebServer {
                 ctx.header("X-Content-Type-Options","nosniff");
                 ctx.header("Content-Security-Policy","default-src 'none'; frame-ancestors 'none'");
                 ctx.header("Referrer-Policy","no-referrer");
+                ctx.header("Cache-Control", "no-store");
                 String origin = ctx.header("Origin");
                 if (ORIGIN != null) {
                     if (!ctx.scheme().equals("https") && !"https".equals(ctx.header("X-Forwarded-Proto")))
@@ -64,10 +72,13 @@ public class WebServer {
                 } else if (origin != null && !origin.matches("https?://(localhost|127[.]0[.]0[.]1|\\[::1\\])(:[0-9]+)?")) {
                     throw new ForbiddenResponse();
                 }
-                ctx.header("Cache-Control", "no-store");
                 if (ctx.method() != HandlerType.GET && !"1".equals(ctx.header("X-Session-XI")))
                     throw new ForbiddenResponse("Missing application header.");
-                ctx.attribute("coach", store.coach(ctx.cookie(COOKIE)));
+                String coach = store.coach(ctx.cookie(COOKIE));
+                String expected = ctx.header("X-XI-Coach");
+                if (expected != null && !expected.equals(coach))
+                    throw new ConflictResponse("Account changed or expired. Reload and sign in again.");
+                ctx.attribute("coach", coach);
             });
             routes.exception(JsonParseException.class, (e, ctx) -> ctx.status(400).result("Invalid request data."));
             routes.exception(SQLException.class, (e, ctx) -> {

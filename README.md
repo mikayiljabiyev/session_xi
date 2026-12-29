@@ -10,7 +10,7 @@ Session XI helps football coaches draw drills and plan training sessions on a la
 4. **Publish** lists a session in **Discover** and creates a link that anyone on the same installation can open. Saving edits updates the published version. **Unpublish** makes the session private again.
 5. From a saved preview, use **Copy drill** to add an independent copy to a new or existing session. Save the destination to keep the copy. The original coach's credit stays with the saved copy even if the original disappears.
 
-See [development instructions](docs/development.md) for local setup and tests.
+See [development instructions](docs/development.md) for local setup and tests. The [release guide](docs/release.md) covers browser checks, local HTTPS, hosting and recovery.
 
 ## Planning and recovery
 
@@ -21,7 +21,7 @@ See [development instructions](docs/development.md) for local setup and tests.
 
 ## On the pitch
 
-- Choose **Fullscreen** to expand the pitch. Zoom and pan, number players, place goals and annotations, or mark a training zone by selecting opposite corners.
+- Choose **Fullscreen** to expand the pitch. To reposition a marker without dragging, choose **Select**, tap a marker, choose **Move by tap** and tap its destination. Zoom and pan, number players, place goals and annotations, or mark a training zone by selecting opposite corners.
 - In the diagram editor, choose **Copy as next step**, move the players and add a step note. Use **Play steps** to animate matching markers between steps. Select a playback speed or advance manually.
 - Open a saved preview and select **Save to My drills**. Search the private library by name, phase, coaching notes or author. Start a session from a drill or insert it in an existing session.
 - In **Preview**, choose **Export PDF** and then **Download PDF** for a printable session with all diagram steps. **Live timer** advances through drills automatically. Pause, skip or reset as needed. Closing the page ends the timer.

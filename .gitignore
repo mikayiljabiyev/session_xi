@@ -25,3 +25,6 @@
 # Local coach accounts and sessions
 *.sqlite
 *.sqlite-*
+
+__pycache__/
+*.pyc

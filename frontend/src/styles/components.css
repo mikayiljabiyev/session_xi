@@ -384,3 +384,40 @@ code {
     padding: 0.4rem 0.45rem;
   }
 }
+
+@media (max-width: 600px) {
+  .field input,
+  .field select,
+  .field textarea {
+    font-size: 16px;
+    min-width: 0;
+  }
+  button,
+  .button {
+    min-width: 44px;
+    touch-action: manipulation;
+  }
+  .drill.card,
+  .tactics {
+    padding: 0.65rem;
+  }
+  .tactics .actions {
+    gap: 0.4rem;
+  }
+  .tactics button {
+    padding-inline: 0.6rem;
+  }
+  .tactics.expanded {
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+  .tactics.expanded > .actions:first-child {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .tactics.expanded > .actions:first-child > * {
+    flex: none;
+  }
+  main.stack {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+}

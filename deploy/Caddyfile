@@ -1,0 +1,22 @@
+{$XI_ORIGIN} {
+	root * {$XI_WEB:/opt/session-xi/frontend/dist}
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+	handle /api/* {
+		reverse_proxy 127.0.0.1:{$XI_PORT:7070} {
+			header_up X-Forwarded-Proto https
+		}
+	}
+	handle {
+		header Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+		header Cache-Control "no-cache"
+		file_server
+	}
+}
