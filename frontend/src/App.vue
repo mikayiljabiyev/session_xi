@@ -1,5 +1,11 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import TeamManager from './components/TeamManager.vue'
+import SessionTimeline from './components/SessionTimeline.vue'
+import RecoveryPanel from './components/RecoveryPanel.vue'
+import SessionList from './components/SessionList.vue'
+import SessionDetails from './components/SessionDetails.vue'
+import DrillLibrary from './components/DrillLibrary.vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import AccountPanel from './components/AccountPanel.vue'
 import LiveTimer from './components/LiveTimer.vue'
 import { useDrafts } from './useDrafts.js'
@@ -9,14 +15,15 @@ import DrillCard from './components/DrillCard.vue'
 import { api } from './api.js'
 import { blank, newDrill, cloneEntry, fromLegacy, validate, duration, warnings } from './plans.js'
 
+const teamPanel = ref(null),
+  recoveryPanel = ref(false)
 const user = ref(null),
   name = ref(''),
   password = ref(''),
   register = ref(false)
 const view = ref('loading'),
   library = ref('mine'),
-  items = ref([]),
-  search = ref('')
+  items = ref([])
 const current = ref(null),
   plan = ref(blank()),
   baseline = ref(''),
@@ -35,16 +42,7 @@ const offline = ref(null),
   offlinePassword = ref(''),
   resetCode = ref('')
 const bookmarks = ref([]),
-  selectedBookmark = ref(''),
-  drillFilter = ref('')
-const matchingDrills = computed(() =>
-  bookmarks.value.filter((b) =>
-    [b.entry.drill.name, b.entry.phase, b.credit.coach, b.entry.drill.instructions]
-      .join(' ')
-      .toLowerCase()
-      .includes(drillFilter.value.toLowerCase()),
-  ),
-)
+  selectedBookmark = ref('')
 const pdfFile = ref(null)
 async function preparePdf() {
   pdfFile.value = await renderPdf(plan.value, credits.value, current.value?.owner || user.value)
@@ -67,14 +65,6 @@ const issues = computed(() => warnings(plan.value))
 const dirty = computed(() => editing.value && JSON.stringify(plan.value) !== baseline.value)
 const local = useDrafts({ user, editing, dirty, plan, current, sources, credits })
 const { saved: recovery, status: draftStatus } = local
-const filtered = computed(() =>
-  items.value.filter((s) =>
-    [s.title, s.objective, s.owner]
-      .join(' ')
-      .toLowerCase()
-      .includes(search.value.trim().toLowerCase()),
-  ),
-)
 const shareLink = computed(
   () => location.origin + location.pathname + '?share=' + current.value?.id,
 )
@@ -86,15 +76,20 @@ watch(
   },
   { flush: 'sync' },
 )
-const leave = () =>
-  !dirty.value ||
-  window.confirm('Leave this session? Unsaved changes are kept only as a draft on this device.')
-window.addEventListener('beforeunload', (e) => {
-  if (dirty.value && draftStatus.value !== 'Draft saved on this device') {
+async function leave() {
+  if (teamPanel.value && !teamPanel.value.canLeave()) return false
+  if (!dirty.value) return true
+  if (await local.write()) return true
+  return window.confirm('Draft storage failed. Leave and lose the unsaved changes?')
+}
+function warnBeforeExit(e) {
+  if (dirty.value && !local.protectedDraft.value) {
     e.preventDefault()
     e.returnValue = true
   }
-})
+}
+window.addEventListener('beforeunload', warnBeforeExit)
+onUnmounted(() => window.removeEventListener('beforeunload', warnBeforeExit))
 
 async function run(task) {
   if (busy.value) return
@@ -112,22 +107,21 @@ async function run(task) {
 function show(page) {
   if (pdfFile.value) URL.revokeObjectURL(pdfFile.value.url)
   pdfFile.value = null
+  recoveryPanel.value = false
   view.value = page
   copying.value = null
   error.value = notice.value = ''
   window.scrollTo(0, 0)
 }
 async function list(page) {
-  if (dirty.value) await local.write()
   const result = await api(page === 'discover' ? 'discover' : 'sessions')
   if (page === 'mine') await local.refresh()
   if (page === 'drills') {
     bookmarks.value = await api('library')
-    drillFilter.value = ''
   }
   offline.value = null
   items.value = result
-  search.value = ''
+
   library.value = page
   editing.value = false
   current.value = null
@@ -136,15 +130,18 @@ async function list(page) {
   show(page)
 }
 function navigate(page) {
-  if (busy.value || !leave()) return
-  if (['auth', 'offline', 'reset'].includes(page)) {
-    password.value = offlinePassword.value = resetCode.value = ''
-    if (dirty.value) local.write()
-    offline.value = null
-    if (page === 'offline') current.value = null
-    editing.value = false
-    show(page)
-  } else run(() => list(page))
+  if (view.value === page && page === 'teams') return
+  return run(async () => {
+    if (!(await leave())) return
+    if (['auth', 'offline', 'reset'].includes(page)) {
+      password.value = offlinePassword.value = resetCode.value = ''
+
+      offline.value = null
+      if (page === 'offline') current.value = null
+      editing.value = false
+      show(page)
+    } else await list(page)
+  })
 }
 function open(item, edit = false) {
   local.begin()
@@ -193,8 +190,8 @@ async function authenticate() {
   else await list('mine')
 }
 async function logout() {
-  if (!leave()) return
-  if (dirty.value) await local.write()
+  if (!(await leave())) return
+
   await api('logout', 'POST', {})
   editing.value = false
   location.replace(location.pathname)
@@ -206,6 +203,7 @@ function add() {
 }
 function move(index, step) {
   const drills = plan.value.drills
+  if (index + step < 0 || index + step >= drills.length) return
   drills.splice(index + step, 0, drills.splice(index, 1)[0])
 }
 function duplicateDrill(entry, index) {
@@ -245,7 +243,7 @@ async function save() {
   try {
     await local.clear()
   } catch {
-    notice.value = 'Session saved. Unable to remove the device draft.'
+    notice.value = 'Session saved. Unable to remove the recovery draft.'
     return
   }
   notice.value = saved.published ? 'Published session updated.' : 'Session saved.'
@@ -266,10 +264,13 @@ async function visibility() {
   notice.value = item.published ? 'Session is private.' : 'Published to Discover.'
 }
 async function remove(item) {
-  if (!window.confirm('Delete “' + item.title + '”? This cannot be undone.')) return
+  if (
+    !window.confirm(
+      'Move “' + item.title + '” to the recycle bin? This also removes its public link.',
+    )
+  )
+    return
   await api(path(item.id), 'DELETE')
-  for (const draft of recovery.value.filter((d) => d.meta?.id === item.id))
-    await local.clear(draft.id)
   items.value = items.value.filter((other) => other.id !== item.id)
 }
 async function duplicateSession(id) {
@@ -317,11 +318,25 @@ async function connectCoach() {
     draftStatus.value = 'Draft recovery unavailable.'
   }
 }
+async function discardDraft(draft) {
+  if (window.confirm('Discard this recovery draft?')) {
+    await local.clear(draft)
+    await local.refresh()
+  }
+}
 async function restore(draft) {
   // Never silently overwrite a newer server revision with a local draft.
   let item = null
   if (draft.meta) {
-    item = await api(path(draft.meta.id))
+    try {
+      item = await api(path(draft.meta.id))
+    } catch (e) {
+      if (e.status === 404)
+        throw new Error('Restore this session from the recycle bin before opening the draft.', {
+          cause: e,
+        })
+      throw e
+    }
     if (item.revision !== draft.meta.revision) {
       if (
         !window.confirm(
@@ -339,7 +354,7 @@ async function restore(draft) {
     }
   }
   open(item, true)
-  local.begin(draft.id)
+  local.begin(draft)
   plan.value = draft.plan
   sources.value = draft.sources
   credits.value = draft.credits
@@ -424,6 +439,9 @@ function editSession() {
       <button v-if="user" :class="{ active: view === 'drills' }" @click="navigate('drills')">
         My drills
       </button>
+      <button v-if="user" :class="{ active: view === 'teams' }" @click="navigate('teams')">
+        Teams
+      </button>
       <button :class="{ active: view === 'discover' }" @click="navigate('discover')">
         Discover
       </button>
@@ -439,6 +457,7 @@ function editSession() {
     <p v-if="notice" role="status" class="success">{{ notice }}</p>
     <button v-if="view === 'loading' && error" @click="run(start)">Retry</button>
     <p v-if="view === 'loading' && !error">Opening Session XI…</p>
+    <TeamManager v-if="view === 'teams'" ref="teamPanel" :sessions="items" />
     <AccountPanel v-if="view === 'account'" :coach="user" :items="items" />
     <form v-if="view === 'reset'" class="card stack narrow" @submit.prevent="run(resetPassword)">
       <h2>Reset password</h2>
@@ -489,34 +508,12 @@ function editSession() {
         </article>
       </template>
     </template>
-    <template v-if="view === 'drills'">
-      <h1>My drills</h1>
-      <label class="field"
-        >Search drills<input
-          type="search"
-          v-model="drillFilter"
-          placeholder="Drill, instructions, phase or coach"
-      /></label>
-      <p v-if="!bookmarks.length" class="card">
-        Open a saved session in Preview and choose Save to My drills.
-      </p>
-      <p v-else-if="!matchingDrills.length">No matching drills.</p>
-      <div class="library">
-        <DrillCard
-          v-for="(b, i) in matchingDrills"
-          :key="b.id"
-          :index="i"
-          :model-value="b.entry"
-          preview
-          :credit="b.credit.coach"
-        >
-          <div class="actions">
-            <button class="primary" @click="useBookmark(b)">Use in new session</button>
-            <button class="danger" @click="run(() => forget(b))">Remove from library</button>
-          </div>
-        </DrillCard>
-      </div>
-    </template>
+    <DrillLibrary
+      v-if="view === 'drills'"
+      :bookmarks="bookmarks"
+      @use="useBookmark"
+      @forget="(b) => run(() => forget(b))"
+    />
     <LiveTimer v-if="view === 'timer'" :plan="plan" :credits="credits" @finish="show('preview')" />
     <section v-if="view === 'auth'" class="welcome">
       <div class="intro stack">
@@ -585,72 +582,39 @@ function editSession() {
         </div>
         <template v-if="view === 'mine'">
           <input ref="filePicker" type="file" hidden accept=".json" @change="importFile" />
+          <button @click="recoveryPanel = !recoveryPanel">Recycle bin</button>
           <button @click="filePicker.click()">Import JSON</button>
         </template>
         <button class="primary" v-if="user" @click="newSession">+ New session</button>
       </div>
+      <RecoveryPanel
+        v-if="recoveryPanel && view === 'mine'"
+        @close="recoveryPanel = false"
+        @restored="(item) => open(item, true)"
+      />
       <section v-if="view === 'mine' && recovery.length" class="card stack">
-        <h2>Drafts on this device</h2>
-        <div v-for="draft in recovery" :key="draft.id" class="row">
+        <h2>Recovery drafts</h2>
+        <div v-for="draft in recovery" :key="draft.id + draft.version + draft.remote" class="row">
           <div class="grow">
             <strong>{{ draft.plan.title || 'Untitled session' }}</strong
-            ><br /><small>{{ new Date(draft.time).toLocaleString() }}</small>
+            ><br /><small
+              >{{ new Date(draft.time).toLocaleString() }} ·
+              {{
+                draft.forked ? 'Local conflict copy' : draft.synced ? 'Synced' : 'Device only'
+              }}</small
+            >
           </div>
           <button @click="run(() => restore(draft))">Restore</button>
-          <button class="danger" @click="run(() => local.clear(draft.id))">Discard draft</button>
+          <button class="danger" @click="run(() => discardDraft(draft))">Discard draft</button>
         </div>
       </section>
-      <label v-if="items.length" class="field"
-        ><input
-          type="search"
-          v-model="search"
-          placeholder="Search title, objective or coach"
-          aria-label="Search sessions"
-      /></label>
-      <section v-if="!filtered.length" class="card empty">
-        <h2>
-          {{
-            items.length
-              ? 'No matches'
-              : view === 'mine'
-                ? 'Build your first session'
-                : 'No published sessions yet'
-          }}
-        </h2>
-        <p>
-          {{
-            items.length
-              ? 'Try a different search.'
-              : view === 'mine'
-                ? 'Start a new session or find drills in Discover.'
-                : 'Public training plans will appear here.'
-          }}
-        </p>
-      </section>
-      <div class="library">
-        <article v-for="s in filtered" :key="s.id" class="card stack tile">
-          <div class="row">
-            <small class="grow">@{{ s.owner }}</small
-            ><span class="badge">{{ s.published ? 'Published' : 'Private' }}</span>
-          </div>
-          <h2>{{ s.title }}</h2>
-          <p class="grow">{{ s.objective }}</p>
-          <strong
-            >{{ s.minutes }} min · {{ s.count }} {{ s.count === 1 ? 'drill' : 'drills' }}</strong
-          >
-          <small>Updated {{ new Date(s.updated).toLocaleDateString() }}</small>
-          <div class="actions divider">
-            <button class="primary" @click="run(async () => open(await api(path(s.id))))">
-              Preview
-            </button>
-            <template v-if="view === 'mine'">
-              <button @click="run(async () => open(await api(path(s.id)), true))">Edit</button>
-              <button @click="run(() => duplicateSession(s.id))">Duplicate</button>
-              <button class="danger quiet" @click="run(() => remove(s))">Delete</button>
-            </template>
-          </div>
-        </article>
-      </div>
+      <SessionList
+        :items="items"
+        :view="view"
+        @open="(id, edit) => run(async () => open(await api(path(id)), edit))"
+        @duplicate="(id) => run(() => duplicateSession(id))"
+        @remove="(s) => run(() => remove(s))"
+      />
     </template>
     <template v-if="view === 'edit' || view === 'preview'">
       <div class="row">
@@ -696,12 +660,25 @@ function editSession() {
         >
           {{ current.published ? 'Unpublish' : 'Publish' }}
         </button>
+        <button
+          v-if="current.owner === user"
+          :disabled="dirty"
+          @click="recoveryPanel = !recoveryPanel"
+        >
+          Version history
+        </button>
         <template v-if="current.published">
           <a :href="shareLink" target="_blank" rel="noopener">Public link ↗</a>
           <button @click="run(share)">Copy link</button>
         </template>
         <small v-else-if="dirty">Save changes before publishing.</small>
       </div>
+      <RecoveryPanel
+        v-if="recoveryPanel && current && !dirty"
+        :session="current"
+        @close="recoveryPanel = false"
+        @restored="(item) => open(item, true)"
+      />
       <section v-if="view === 'preview'" class="hero stack">
         <small>{{ current ? '@' + current.owner : 'Session preview' }}</small>
         <h1>{{ plan.title || 'Untitled session' }}</h1>
@@ -717,48 +694,9 @@ function editSession() {
         >
       </section>
       <div :class="view === 'edit' ? 'workspace' : 'stack'">
-        <aside v-if="view === 'edit' || issues.length" class="stack">
-          <section v-if="view === 'edit'" class="card stack">
-            <h2>Session details</h2>
-            <label class="field"
-              >Session title<input placeholder="Tuesday training" v-model="plan.title"
-            /></label>
-            <label class="field"
-              >Objective<textarea
-                v-model="plan.objective"
-                rows="3"
-                placeholder="What should players learn?"
-              ></textarea>
-            </label>
-            <div class="grid">
-              <label class="field"
-                >Outfield players<input
-                  type="number"
-                  min="0"
-                  v-model.number="plan.requirements.outfieldPlayers"
-              /></label>
-              <label class="field"
-                >Goalkeepers<input
-                  type="number"
-                  min="0"
-                  v-model.number="plan.requirements.goalkeepers"
-              /></label>
-              <label class="field"
-                >Mini-goals<input
-                  type="number"
-                  min="0"
-                  v-model.number="plan.requirements.availableMiniGoals"
-              /></label>
-              <label class="field"
-                >Time limit (min)<input
-                  type="number"
-                  min="0"
-                  v-model.number="plan.requirements.availableMinutes"
-              /></label>
-            </div>
-            <small>Set time to 0 for no limit.</small>
-            <strong>Total duration · {{ duration(plan) }} min</strong>
-          </section>
+        <aside v-if="view === 'edit' || issues.length || plan.drills.length" class="stack">
+          <SessionDetails v-if="view === 'edit'" v-model="plan" />
+          <SessionTimeline :plan="plan" :editable="view === 'edit'" @move="move" />
           <section v-if="issues.length" class="warning" aria-live="polite">
             <strong>Check your plan</strong>
             <p v-for="issue in issues" :key="issue">{{ issue }}</p>
@@ -790,6 +728,7 @@ function editSession() {
           <DrillCard
             v-for="(entry, i) in plan.drills"
             :key="entry.drill.id"
+            :id="'entry-' + entry.drill.id"
             v-model="plan.drills[i]"
             :index="i"
             :last="i === plan.drills.length - 1"

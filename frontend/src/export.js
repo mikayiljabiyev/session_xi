@@ -84,8 +84,26 @@ export function pitch(frame) {
     charcoal: black,
     orange: '#ea580c',
   }
+  for (const { x, y, dx, dy, type } of frame.elements) {
+    if (type !== 'zone') continue
+    const left = Math.max(0, Math.min(x, x + dx)),
+      right = Math.min(length, Math.max(x, x + dx))
+    const top = Math.max(0, Math.min(y, y + dy)),
+      bottom = Math.min(60, Math.max(y, y + dy))
+    if (right <= left || bottom <= top) continue
+    rect(left, top, right - left, bottom - top, '#94bd77')
+    Object.assign(marks.at(-1), { fillOpacity: 0.5, lineColor: white })
+  }
   for (const { x, y, type, color, dx, dy } of frame.elements) {
     if (x < 0 || x > length || y < 0 || y > 60) continue
+    if (type === 'goal' || type === 'mini-goal') {
+      const size = type === 'goal' ? 1 : 0.6
+      rect(x - 1.5 * size, y - 4 * size, 3 * size, 8 * size, black)
+      marks.at(-1).lineColor = white
+      line(point(x, y - 4 * size), point(x, y + 4 * size))
+      for (const t of [-2, 0, 2])
+        line(point(x - 1.5 * size, y + t * size), point(x + 1.5 * size, y + t * size))
+    }
     if (type === 'player') circle(x, y, 2, colors[color] || white)
     if (type === 'ball') {
       circle(x, y, 1.2, white, black)
@@ -105,6 +123,40 @@ export function pitch(frame) {
     }
   }
   return { canvas: marks }
+}
+
+function labels(frame) {
+  const full = frame.layout === 'full',
+    length = full ? 100 : frame.layout === 'half' ? 50 : 30
+  const scale = full ? 4.95 : 6
+  return frame.elements
+    .filter(
+      (e) => e.x <= length && (e.type === 'text' || (e.type === 'player' && e.number != null)),
+    )
+    .map((e) => {
+      const player = e.type === 'player'
+      const text = player ? String(e.number) : e.label
+      const x = full ? e.x * scale : 67 + e.y * scale
+      const y = (full ? e.y : length - e.x) * scale
+      const width = Math.min(490, player ? 22 : text.length * 7 + 12)
+      return {
+        relativePosition: {
+          x: Math.max(0, Math.min(495 - width, x - width / 2)),
+          y: y - (full ? 60 : length) * scale - 6,
+        },
+        columns: [
+          {
+            width,
+            text,
+            bold: true,
+            alignment: 'center',
+            fontSize: player ? 9 : 10,
+            color: player && ['white', 'yellow'].includes(e.color) ? '#162f26' : 'white',
+            background: player ? undefined : '#17342e',
+          },
+        ],
+      }
+    })
 }
 
 export function definition(plan, credits = {}, owner = '') {
@@ -171,6 +223,7 @@ export function definition(plan, credits = {}, owner = '') {
               bold: true,
             },
             pitch(frame),
+            ...labels(frame),
             { text: frame.caption || '', margin: [0, 5, 0, 2] },
           ],
         }),

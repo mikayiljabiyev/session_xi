@@ -69,7 +69,13 @@ export const put = (record) => transaction((store) => store.put(record), 'readwr
 const prefix = (value) => IDBKeyRange.bound(value, value + '\uffff')
 export async function drafts(name, key) {
   const rows = await transaction((store) => store.getAll(prefix('draft:' + name + ':')))
-  const decoded = await Promise.allSettled(rows.map((row) => unseal(key, row)))
+  const decoded = await Promise.allSettled(
+    rows.map(async (row) => ({
+      ...(await unseal(key, row)),
+      version: row.version,
+      synced: row.synced,
+    })),
+  )
   return decoded
     .filter((x) => x.status === 'fulfilled')
     .map((x) => x.value)
@@ -93,4 +99,20 @@ export async function loadOffline(coach, password) {
   } catch {
     throw new Error('Unable to unlock this pack. Check the offline passphrase.')
   }
+}
+
+export function encodeDraft({ iv, encrypted }) {
+  const data = new Uint8Array(12 + encrypted.byteLength)
+  data.set(iv)
+  data.set(new Uint8Array(encrypted), 12)
+  let raw = ''
+  for (let i = 0; i < data.length; i += 8192)
+    raw += String.fromCharCode(...data.subarray(i, i + 8192))
+  return btoa(raw)
+}
+export async function decodeDraft(key, name, { id, payload, version }) {
+  const data = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0))
+  const fullId = 'draft:' + name + ':' + id
+  const draft = await unseal(key, { id: fullId, iv: data.slice(0, 12), encrypted: data.slice(12) })
+  return { ...draft, id: fullId, version, synced: true }
 }

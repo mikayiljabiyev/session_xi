@@ -12,10 +12,17 @@ Session XI helps football coaches draw drills and plan training sessions on a la
 
 See [development instructions](docs/development.md) for local setup and tests.
 
+## Planning and recovery
+
+- Drag the handles in **Session timeline** to reorder drills, or focus a handle and use the up and down arrow keys. Select a segment to jump to its drill.
+- The editor saves encrypted recovery drafts on your device and syncs them to your account when connected. Check the save status before closing the browser. In **My sessions**, restore or discard a draft. Sign in to the same server on another device to access synced drafts. An explicit session save is required to update a published plan.
+- **Version history** keeps up to 30 earlier versions of each session. **My sessions → Recycle bin** holds removed sessions until permanent deletion. Restoring a version or a removed session makes it private. Publish again to share it.
+- In **Teams**, create a squad, add players and open an attendance sheet for a saved session and date. Choose Present, Late, Absent or Excused and select **Save team**. Archiving players retains their previous attendance. Publishing a session does not include the roster or attendance.
+
 ## On the pitch
 
-- The editor saves encrypted recovery drafts in this browser. Open **My sessions** to restore or discard one. Only an explicit save updates the server or changes a published plan.
-- In the diagram editor, choose **Copy as next step**, move the players and add a step note. Each step has independent markers and arrows.
+- Choose **Fullscreen** to expand the pitch. Zoom and pan, number players, place goals and annotations, or mark a training zone by selecting opposite corners.
+- In the diagram editor, choose **Copy as next step**, move the players and add a step note. Use **Play steps** to animate matching markers between steps. Select a playback speed or advance manually.
 - Open a saved preview and select **Save to My drills**. Search the private library by name, phase, coaching notes or author. Start a session from a drill or insert it in an existing session.
 - In **Preview**, choose **Export PDF** and then **Download PDF** for a printable session with all diagram steps. **Live timer** advances through drills automatically. Pause, skip or reset as needed. Closing the page ends the timer.
 - In **Account**, save an offline pack before leaving for the pitch. Use a separate passphrase and test **Offline** on the same device and browser. The pack holds up to 20 read-only sessions. Replace it after editing a plan. Signing out leaves encrypted snapshots on the device. Remove them in **Account** when you no longer need them.

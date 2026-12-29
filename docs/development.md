@@ -1,6 +1,6 @@
 # Running Session XI
 
-Use JDK 25, Maven 3.9 and Node 24.12 or later with npm. Start these commands from the repository root in separate terminals.
+Use JDK 25, Maven 3.9 and Node 24.15 or later with npm. Start these commands from the repository root in separate terminals.
 
 ## Java API
 
@@ -26,7 +26,7 @@ Open the local Vite URL. The dev server proxies `/api` to the Java server. The p
 ## Verification
 
 ```sh
-mvn -f backend/pom.xml test
+mvn -f backend/pom.xml verify
 cd frontend
 npm test
 npx eslint .
@@ -34,13 +34,13 @@ npx oxlint .
 npm run build
 ```
 
-The HTTP test binds an ephemeral loopback port. Tests use temporary databases.
+GitHub Actions runs these checks on pushes and pull requests. Frontend tests include Node tests and Vue component tests using a simulated browser and IndexedDB. The HTTP test binds an ephemeral loopback port. Tests use temporary databases.
 
 ## Offline testing
 
 Use the production build for the service worker. Run `npm run build` and `npm run preview` in `frontend`. Open the displayed URL and keep using the same origin. Close older tabs after rebuilding so the updated worker can activate. The worker caches only the public app files and PDF resources. API responses bypass the cache.
 
-Drafts use an account-specific key obtained after login. Offline packs use a separate local passphrase. Both use AES-GCM with a fresh IV for each write. Clearing browser storage removes these copies. Reconnect and sign in to restore device drafts. Offline packs cannot receive remote revocations, and downloaded PDFs are unencrypted.
+Drafts use an account-specific key obtained after login. Offline packs use a separate local passphrase. Both use AES-GCM with a fresh IV for each write. Clearing browser storage removes device copies, including unsynced changes. Synced drafts can be recovered from the same API after login. The server holds the draft key and ciphertext. Protect database backups accordingly. Concurrent edits are checked by draft version and the device edit is preserved separately on conflict. Offline packs cannot receive remote revocations, and downloaded PDFs are unencrypted.
 
 ## Data and upgrades
 
@@ -48,7 +48,7 @@ Run `python3 backend/backup.py backend/sessions.sqlite /path/to/new-backup.sqlit
 
 Upgrading expires the old plaintext login records. Existing plans and accounts stay in place. New login tokens are stored as digests, expire after seven days and idle out after one day. Account throttling and audit events are process-local. Collect the API logs and enforce traffic limits at the proxy. Weekly Dependabot checks are configured for Maven and npm when the repository is hosted on GitHub with Dependabot enabled.
 
-The API accepts requests up to 1 MiB and stored plans up to 900 KB. Each account can keep 500 plans and 500 library drills. Each plan supports 60 drills with 20 steps per diagram and 200 markers per step.
+The API accepts requests up to 1,500,000 bytes and stored plans up to 900 KB. Each account can keep 500 active plans, 500 library drills, 40 synced drafts and 30 teams. Each team supports up to 150 players and 500 practices within an 800,000-character record. The API adds tables and the recycle bin flag on startup. History starts with the first change after upgrade and keeps 30 earlier documents per plan. Removed plans persist until purged. Purging a plan also deletes its history and leaves team attendance intact. Each plan supports 60 drills with 20 steps per diagram and 200 markers per step.
 
 ## Sharing beyond localhost
 

@@ -29,6 +29,21 @@ final class CoachStore implements AutoCloseable {
                     id TEXT PRIMARY KEY, owner TEXT REFERENCES coaches(name), published INTEGER DEFAULT 0,
                     revision INTEGER NOT NULL, updated INTEGER NOT NULL, document TEXT NOT NULL)
                 """);
+            try (var columns = s.executeQuery("SELECT 1 FROM pragma_table_info('plans') WHERE name='removed'")) {
+                if (!columns.next()) execute("ALTER TABLE plans ADD COLUMN removed INTEGER");
+            }
+            s.execute("CREATE TABLE IF NOT EXISTS versions(plan TEXT REFERENCES plans(id) ON DELETE CASCADE, revision INTEGER, updated INTEGER, document TEXT, PRIMARY KEY(plan,revision))");
+            // Archive the previous document in the same SQLite statement as each save.
+            s.execute("""
+                CREATE TRIGGER IF NOT EXISTS archive_plan BEFORE UPDATE OF document ON plans
+                WHEN OLD.document <> NEW.document BEGIN
+                    INSERT INTO versions VALUES(OLD.id,OLD.revision,OLD.updated,OLD.document);
+                    DELETE FROM versions WHERE plan=OLD.id AND revision NOT IN
+                        (SELECT revision FROM versions WHERE plan=OLD.id ORDER BY revision DESC LIMIT 30);
+                END
+                """);
+            s.execute("CREATE TABLE IF NOT EXISTS drafts(owner TEXT REFERENCES coaches(name), id TEXT, version TEXT, payload TEXT, PRIMARY KEY(owner,id))");
+            s.execute("CREATE TABLE IF NOT EXISTS teams(owner TEXT REFERENCES coaches(name), id TEXT, revision INTEGER, data TEXT, PRIMARY KEY(owner,id))");
             s.execute("CREATE INDEX IF NOT EXISTS by_coach ON plans(owner,updated)");
         }
     }
@@ -151,7 +166,7 @@ final class CoachStore implements AutoCloseable {
     }
 
     private void quota(String coach, boolean library) throws SQLException {
-        String sql = library ? "SELECT count(*) FROM library WHERE owner=?" : "SELECT count(*) FROM plans WHERE owner=?";
+        String sql = library ? "SELECT count(*) FROM library WHERE owner=?" : "SELECT count(*) FROM plans WHERE owner=? AND removed IS NULL";
         try (var s=query(sql,coach); var r=s.executeQuery()) {
             r.next();
             if (r.getInt(1)>=500) throw new BadRequestResponse("Limit of 500 items reached. Remove an item first.");
@@ -172,7 +187,7 @@ final class CoachStore implements AutoCloseable {
 
     synchronized List<Summary> list(String coach, boolean discover) throws SQLException {
         var result = new ArrayList<Summary>();
-        try (var s = query("SELECT * FROM plans WHERE " + (discover ? "published=1" : "owner=?")
+        try (var s = query("SELECT * FROM plans WHERE removed IS NULL AND " + (discover ? "published=1" : "owner=?")
                 + " ORDER BY updated DESC", discover ? new Object[0] : new Object[]{coach});
              var r = s.executeQuery()) {
             while (r.next()) {
@@ -186,7 +201,7 @@ final class CoachStore implements AutoCloseable {
     }
 
     synchronized Session get(String id, String coach) throws SQLException {
-        try (var s = query("SELECT * FROM plans WHERE id=? AND (owner=? OR published=1)", id, coach);
+        try (var s = query("SELECT * FROM plans WHERE id=? AND removed IS NULL AND (owner=? OR published=1)", id, coach);
              var r = s.executeQuery()) {
             if (!r.next()) throw new NotFoundResponse("Session unavailable.");
             return read(r);
@@ -294,8 +309,128 @@ final class CoachStore implements AutoCloseable {
     }
 
     synchronized void delete(String id, String coach) throws SQLException {
-        if (execute("DELETE FROM plans WHERE id=? AND owner=?", id, coach) == 0)
+        if (execute("UPDATE plans SET removed=?,published=0,revision=revision+1 WHERE id=? AND owner=? AND removed IS NULL", System.currentTimeMillis(),id,coach) == 0)
             throw new NotFoundResponse("Session unavailable.");
         AccountSecurity.audit("deleted_session",coach);
+    }
+
+    record Revision(int revision, long updated, String title, int drills) {}
+    record Removed(String id, String title, long removed) {}
+
+    synchronized List<Revision> history(String id,String coach) throws SQLException {
+        List<Revision> result = new ArrayList<>();
+        try (var s=query("""
+                SELECT v.revision,v.updated,json_extract(v.document,'$.plan.title'),
+                       json_array_length(v.document,'$.plan.drills')
+                FROM versions v JOIN plans p ON p.id=v.plan
+                WHERE p.owner=? AND p.id=? AND p.removed IS NULL ORDER BY v.revision DESC
+                """,coach,id); var r=s.executeQuery()) {
+            while(r.next()) result.add(new Revision(r.getInt(1),r.getLong(2),r.getString(3),r.getInt(4)));
+        }
+        return result;
+    }
+
+    synchronized Session restoreVersion(String id,String coach,int version,int expected) throws SQLException {
+        owned(id,coach,expected);
+        if(execute("""
+            UPDATE plans SET document=(SELECT document FROM versions WHERE plan=? AND revision=?),
+            published=0,revision=revision+1,updated=? WHERE id=? AND owner=? AND revision=?
+            AND EXISTS(SELECT 1 FROM versions WHERE plan=? AND revision=?)
+            """,id,version,System.currentTimeMillis(),id,coach,expected,id,version)==0)
+            throw new NotFoundResponse("Version unavailable.");
+        return get(id,coach);
+    }
+
+    synchronized List<Removed> bin(String coach) throws SQLException {
+        List<Removed> result=new ArrayList<>();
+        try(var s=query("SELECT id,json_extract(document,'$.plan.title'),removed FROM plans WHERE owner=? AND removed IS NOT NULL ORDER BY removed DESC",coach);
+            var r=s.executeQuery()) {
+            while(r.next()) result.add(new Removed(r.getString(1),r.getString(2),r.getLong(3)));
+        }
+        return result;
+    }
+
+    synchronized Session recover(String id,String coach) throws SQLException {
+        quota(coach,false);
+        if(execute("UPDATE plans SET removed=NULL,updated=?,revision=revision+1,published=0 WHERE owner=? AND id=? AND removed IS NOT NULL",
+                System.currentTimeMillis(),coach,id)==0) throw new NotFoundResponse("Session unavailable.");
+        return get(id,coach);
+    }
+
+    synchronized void purge(String id,String coach) throws SQLException {
+        if(execute("DELETE FROM plans WHERE owner=? AND id=? AND removed IS NOT NULL",coach,id)==0)
+            throw new NotFoundResponse("Session unavailable.");
+    }
+
+    record Draft(String id, String version, String payload) {}
+    record WriteDraft(String previous, String version, String payload) {}
+
+    synchronized List<Draft> drafts(String coach) throws SQLException {
+        var result=new ArrayList<Draft>();
+        try(var s=query("SELECT id,version,payload FROM drafts WHERE owner=?",coach);var r=s.executeQuery()) {
+            while(r.next()) result.add(new Draft(r.getString(1),r.getString(2),r.getString(3)));
+        }
+        return result;
+    }
+
+    synchronized void writeDraft(String coach,String id,WriteDraft data) throws SQLException {
+        if(data==null || !id.matches("[a-f0-9-]{36}") || data.version==null ||
+           !data.version.matches("[a-f0-9-]{36}") || data.payload==null || data.payload.length()>1400000)
+            throw new BadRequestResponse("Invalid or oversized draft.");
+        if(data.previous==null) {
+            try(var s=query("SELECT count(*) FROM drafts WHERE owner=?",coach);var r=s.executeQuery()) {
+                if(r.next() && r.getInt(1)>=40) throw new BadRequestResponse("Remove an older draft before syncing another.");
+            }
+            if(execute("INSERT OR IGNORE INTO drafts VALUES(?,?,?,?)",coach,id,data.version,data.payload)==1)return;
+        } else if(execute("UPDATE drafts SET version=?,payload=? WHERE owner=? AND id=? AND version=?",
+                data.version,data.payload,coach,id,data.previous)==1)return;
+        throw new ConflictResponse("Draft changed on another device.");
+    }
+
+    synchronized void discard(String coach,String id,String version) throws SQLException {
+        execute("DELETE FROM drafts WHERE owner=? AND id=? AND version=?",coach,id,version);
+    }
+
+    record Team(String id,int revision,TeamData data) {}
+
+    synchronized List<Team> teams(String coach) throws SQLException {
+        var result=new ArrayList<Team>();
+        try(var s=query("SELECT id,revision,data FROM teams WHERE owner=? ORDER BY rowid DESC",coach);var r=s.executeQuery()) {
+            while(r.next())result.add(new Team(r.getString(1),r.getInt(2),gson.fromJson(r.getString(3),TeamData.class)));
+        }
+        return result;
+    }
+
+    synchronized Team saveTeam(String coach,Team input) throws SQLException {
+        if(input==null || input.data==null) throw new BadRequestResponse("Team required.");
+        input.data.validate();
+        String id=input.id;
+        String json=gson.toJson(input.data);
+        if(json.length()>800000)throw new BadRequestResponse("Team record is too large.");
+        Set<String> known=new HashSet<>();
+        try(var s=query("SELECT id FROM plans WHERE owner=?",coach);var r=s.executeQuery()){
+            while(r.next())known.add(r.getString(1));
+        }
+        // Retain old attendance even after its associated session has been purged.
+        if(id!=null) {
+            try(var s=query("SELECT data FROM teams WHERE owner=? AND id=?",coach,id);var r=s.executeQuery()){
+                if(!r.next())throw new NotFoundResponse("Team unavailable.");
+                for(var practice:gson.fromJson(r.getString(1),TeamData.class).practices())known.add(practice.session());
+            }
+        }
+        for(var practice:input.data.practices())
+            if(!known.contains(practice.session()))throw new BadRequestResponse("Choose one of your own sessions.");
+        if(id==null) {
+            if(input.revision!=0)throw new BadRequestResponse();
+            id=UUID.randomUUID().toString();
+            if(execute("INSERT INTO teams SELECT ?,?,1,? WHERE (SELECT count(*) FROM teams WHERE owner=?)<30",
+                coach,id,json,coach)==0)throw new BadRequestResponse("Maximum 30 teams.");
+        } else if(execute("UPDATE teams SET data=?,revision=revision+1 WHERE owner=? AND id=? AND revision=?",
+                json,coach,id,input.revision)==0)throw new ConflictResponse("Team changed on another device. Reload before saving.");
+        return new Team(id,input.revision+1,input.data);
+    }
+
+    synchronized void deleteTeam(String coach,String id) throws SQLException {
+        if(execute("DELETE FROM teams WHERE owner=? AND id=?",coach,id)==0)throw new NotFoundResponse("Team unavailable.");
     }
 }

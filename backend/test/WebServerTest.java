@@ -29,6 +29,27 @@ class WebServerTest {
             String token = cookie.split(";")[0];
             var library = sessions.header("Cookie",token).build();
             assertEquals("[]",client.send(library,text).body());
+            for (String route : new String[]{"bin", "drafts", "teams"}) {
+                var request = HttpRequest.newBuilder(base.resolve(route));
+                assertEquals(401,client.send(request.build(),text).statusCode());
+                assertEquals("[]",client.send(request.header("Cookie",token).build(),text).body());
+            }
+            String id = java.util.UUID.randomUUID().toString();
+            String version = java.util.UUID.randomUUID().toString();
+            var draft = HttpRequest.newBuilder(base.resolve("drafts/" + id))
+                .header("Cookie",token).header("X-Session-XI","1")
+                .header("Content-Type","application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(
+                    "{\"version\":\"" + version + "\",\"payload\":\"YWJj\"}")).build();
+            assertEquals(204,client.send(draft,text).statusCode());
+            assertEquals(409,client.send(draft,text).statusCode());
+            var drafts = HttpRequest.newBuilder(base.resolve("drafts")).header("Cookie",token).build();
+            assertTrue(client.send(drafts,text).body().contains(version));
+            var discard = HttpRequest.newBuilder(base.resolve("drafts/" + id + "/" + version))
+                .header("Cookie",token).header("X-Session-XI","1").header("Content-Type","application/json")
+                .DELETE().build();
+            assertEquals(204,client.send(discard,text).statusCode());
+            assertEquals("[]",client.send(drafts,text).body());
             var logout = HttpRequest.newBuilder(base.resolve("logout"))
                 .header("Cookie",token).header("X-Session-XI","1").POST(HttpRequest.BodyPublishers.noBody()).build();
             assertEquals(204,client.send(logout,text).statusCode());

@@ -12,6 +12,7 @@ public class WebServer {
     private static final Gson JSON = new Gson();
     private static final String COOKIE = "xi_login";
     private static final String ORIGIN = System.getenv("XI_ORIGIN");
+    record Restore(int version,int revision) {}
     record Visibility(int revision, boolean published) {}
 
     public static void main(String[] args) throws Exception {
@@ -47,7 +48,7 @@ public class WebServer {
 
     static Javalin create(CoachStore store) {
         return Javalin.create(config -> {
-            config.http.maxRequestSize = 1048576;
+            config.http.maxRequestSize = 1500000;
             config.registerPlugin(new RateLimitPlugin());
             var routes = config.routes;
             routes.before(ctx -> {
@@ -109,6 +110,34 @@ public class WebServer {
                 ctx.pathParam("session"),ctx.pathParam("drill"))));
             routes.delete("/api/library/{id}",ctx -> {
                 store.forget(user(ctx),ctx.pathParam("id"));
+                ctx.status(204);
+            });
+            routes.get("/api/drafts",ctx->send(ctx,store.drafts(user(ctx))));
+            routes.put("/api/drafts/{id}",ctx->{
+                store.writeDraft(user(ctx),ctx.pathParam("id"),JSON.fromJson(ctx.body(),CoachStore.WriteDraft.class));
+                ctx.status(204);
+            });
+            routes.delete("/api/drafts/{id}/{version}",ctx->{
+                store.discard(user(ctx),ctx.pathParam("id"),ctx.pathParam("version"));
+                ctx.status(204);
+            });
+            routes.get("/api/bin",ctx->send(ctx,store.bin(user(ctx))));
+            routes.post("/api/bin/{id}",ctx->send(ctx,store.recover(ctx.pathParam("id"),user(ctx))));
+            routes.delete("/api/bin/{id}",ctx->{
+                store.purge(ctx.pathParam("id"),user(ctx));
+                ctx.status(204);
+            });
+            routes.get("/api/sessions/{id}/history",ctx->send(ctx,store.history(ctx.pathParam("id"),user(ctx))));
+            routes.post("/api/sessions/{id}/history",ctx->{
+                String coach=user(ctx);
+                Restore data=JSON.fromJson(ctx.body(),Restore.class);
+                if(data==null)throw new BadRequestResponse();
+                send(ctx,store.restoreVersion(ctx.pathParam("id"),coach,data.version(),data.revision()));
+            });
+            routes.get("/api/teams",ctx->send(ctx,store.teams(user(ctx))));
+            routes.post("/api/teams",ctx->send(ctx,store.saveTeam(user(ctx),JSON.fromJson(ctx.body(),CoachStore.Team.class))));
+            routes.delete("/api/teams/{id}",ctx->{
+                store.deleteTeam(user(ctx),ctx.pathParam("id"));
                 ctx.status(204);
             });
             routes.get("/api/discover", ctx -> send(ctx, store.list(null, true)));

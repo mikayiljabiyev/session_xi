@@ -1,5 +1,6 @@
-export async function api(path, method = 'GET', body) {
+export async function api(path, method = 'GET', body, options = {}) {
   const response = await fetch('/api/' + path, {
+    ...options,
     method,
     headers: { 'Content-Type': 'application/json', 'X-Session-XI': '1' },
     ...(method === 'GET' ? {} : { body: JSON.stringify(body) }),
@@ -12,7 +13,9 @@ export async function api(path, method = 'GET', body) {
     } catch {
       /* plain text */
     }
-    throw new Error(message || 'Request failed. Try again.')
+    throw Object.assign(new Error(message || 'Request failed. Try again.'), {
+      status: response.status,
+    })
   }
   return text ? JSON.parse(text) : null
 }

@@ -2,7 +2,13 @@
 import Tactics from './TacticalSteps.vue'
 const entry = defineModel({ required: true })
 defineProps({ index: Number, last: Boolean, credit: String, preview: Boolean })
-defineEmits(['remove', 'move', 'duplicate'])
+const emit = defineEmits(['remove', 'move', 'duplicate'])
+function removeDiagram() {
+  if (window.confirm('Remove the entire diagram and all steps?')) entry.value.drill.diagram = null
+}
+function removeDrill() {
+  if (window.confirm('Remove this drill from the session?')) emit('remove')
+}
 </script>
 
 <template>
@@ -103,7 +109,7 @@ defineEmits(['remove', 'move', 'duplicate'])
       </button>
       <template v-else>
         <Tactics v-model="entry.drill.diagram" />
-        <button class="quiet danger" @click="entry.drill.diagram = null">Remove diagram</button>
+        <button class="quiet danger" @click="removeDiagram">Remove diagram</button>
       </template>
       <div class="actions divider">
         <button title="Move up" aria-label="Move up" :disabled="!index" @click="$emit('move', -1)">
@@ -113,7 +119,7 @@ defineEmits(['remove', 'move', 'duplicate'])
           ↓
         </button>
         <button @click="$emit('duplicate')">Duplicate</button>
-        <button class="quiet danger" @click="$emit('remove')">Remove</button>
+        <button class="quiet danger" @click="removeDrill">Remove</button>
       </div>
     </template>
   </article>

@@ -43,10 +43,14 @@ final class PlanValidation {
             Set<UUID> markers = new HashSet<>();
             for (var e : elements) {
                 require(e!=null && e.id() != null && markers.add(e.id()) && Double.isFinite(e.x()) && Double.isFinite(e.y())
-                    && Arrays.asList("player","cone","ball","movement-arrow","passing-arrow").contains(e.type())
+                    && Arrays.asList("player","cone","ball","movement-arrow","passing-arrow","goal","mini-goal","zone","text").contains(e.type())
                     && (e.color() == null || e.color().matches("[a-z]{1,20}")), "Invalid marker.");
-                if (e.type().endsWith("-arrow"))
-                    require(e.dx() != null && e.dy() != null && Double.isFinite(e.dx()) && Double.isFinite(e.dy()),
+                require(e.x()>=0 && e.x()<=100 && e.y()>=0 && e.y()<=60
+                    && (e.number()==null || e.number()>=0 && e.number()<=99)
+                    && (e.label()==null || e.label().length()<=60)
+                    && (!"text".equals(e.type()) || e.label()!=null && !e.label().isBlank()), "Check marker coordinates, label and number.");
+                if (e.type().equals("zone") || e.type().endsWith("-arrow"))
+                    require(e.dx() != null && e.dy() != null && Double.isFinite(e.dx()) && Double.isFinite(e.dy()) && Math.abs(e.dx())<=100 && Math.abs(e.dy())<=60,
                             "Invalid arrow.");
             }
     }
