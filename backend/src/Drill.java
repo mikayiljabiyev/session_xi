@@ -68,6 +68,7 @@ public class Drill {
             drillCopy = new Drill (name);
         }
         drillCopy.sourceDrillId = id;
+        drillCopy.requiredMiniGoals = requiredMiniGoals;
         drillCopy.instructions = instructions;
         drillCopy.defaultDurationMinutes = defaultDurationMinutes;
         drillCopy.focusTags = focusTags;

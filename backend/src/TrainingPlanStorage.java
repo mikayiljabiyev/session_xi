@@ -29,7 +29,7 @@ public class TrainingPlanStorage {
         if (trainingPlanData == null || trainingPlanData.requirements() == null || trainingPlanData.drills() == null) {
             throw new IllegalArgumentException("Saved session is missing required data.");
         }
-        SessionRequirements requirements = new SessionRequirements(trainingPlanData.requirements().outfieldPlayers(), trainingPlanData.requirements().goalkeepers(), trainingPlanData.requirements().availableMiniGoals());
+        SessionRequirements requirements = new SessionRequirements(trainingPlanData.requirements().outfieldPlayers(), trainingPlanData.requirements().goalkeepers(), trainingPlanData.requirements().availableMiniGoals(), trainingPlanData.requirements().availableMinutes());
         TrainingPlan trainingPlan = new TrainingPlan(requirements);
         trainingPlan.setTitle(trainingPlanData.title());
         trainingPlan.setObjective(trainingPlanData.objective());

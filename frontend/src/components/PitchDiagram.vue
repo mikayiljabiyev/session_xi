@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 
 // component inputs and events
 const props = defineProps({ 
+    readonly: Boolean,
     layout: { type: String, required: true }, 
     elements: { type: Array, required: true }
 })
@@ -31,6 +32,7 @@ const pitchViewBox = computed(() => {
     } else if (props.layout == "goal-end") {
         return '0 0 60 30'
     }
+    return '0 0 100 60'
 })
 
 const pitchTransform = computed (() => {
@@ -41,6 +43,7 @@ const pitchTransform = computed (() => {
     } else if (props.layout == "goal-end") {
         return 'translate(0 30) rotate(-90)'
     }
+    return ''
 })
 
 // coordinate conversion
@@ -313,6 +316,7 @@ const redoEdit = () => {
 </script>
 
 <template>
+    <div v-if="!readonly" class="tools">
     <label class="field">Pitch layout    
         <select :value="props.layout" @change="changeLayout($event.target.value)" :disabled="dragState !== null">
             <option value="full">Full pitch</option>
@@ -344,8 +348,10 @@ const redoEdit = () => {
         <p v-else>Now click where the arrow should end, or choose Cancel arrow.</p>
     </div>
     
+    </div>
     <svg
         class="pitch" 
+        :class="{ static: readonly }"
         :viewBox="pitchViewBox" 
         role="img" 
         aria-label="Football pitch diagram" 
@@ -451,13 +457,18 @@ const redoEdit = () => {
         </g>
 
     </svg>
+    <div v-if="!readonly" class="actions">
     <button type="button" class="button" @click="undoEdit()" :disabled="undoHistory.length === 0 || dragState !== null">Undo</button>
     <button type="button" class="button" @click="redoEdit()" :disabled="redoHistory.length === 0 || dragState !== null">Redo</button>
     <button type="button" class="button" @click="deleteSelectedElement()" :disabled="selectedElementId === null || dragState !== null">Delete selected</button>
     <button type="button" class="button" @click="cancelArrow()" v-if="arrowStart">Cancel arrow</button>
+    </div>
 </template>
 
 <style scoped>
+.static { pointer-events: none; }
+.tools { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit,minmax(9rem,1fr)); }
+.tools div { grid-column: 1/-1; }
 .pitch {
     display: block;
     width: 100%;

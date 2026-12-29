@@ -12,6 +12,11 @@ public class SessionRequirements {
 
     // Constructor
     public SessionRequirements(int outfieldPlayers, int goalkeepers, int availableMiniGoals) {
+        this(outfieldPlayers, goalkeepers, availableMiniGoals, 0);
+    }
+
+    public SessionRequirements(int outfieldPlayers, int goalkeepers, int availableMiniGoals, int availableMinutes) {
+        this.availableMinutes = availableMinutes;
         this.outfieldPlayers = outfieldPlayers;
         this.goalkeepers = goalkeepers;
         this.availableMiniGoals = availableMiniGoals;
@@ -28,6 +33,10 @@ public class SessionRequirements {
 
     public int getGoalkeepers() {
         return goalkeepers;
+    }
+
+    public int getAvailableMinutes() {
+        return availableMinutes;
     }
 
     public int getAvailableMiniGoals() {

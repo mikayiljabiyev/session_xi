@@ -1,63 +1,132 @@
+import com.google.gson.*;
 import io.javalin.Javalin;
-import com.google.gson.Gson;
-import com.google.gson.JsonParseException;
-
-import java.nio.file.NoSuchFileException;
-import java.nio.file.Path;
-import java.io.IOException;
-
+import io.javalin.http.*;
+import java.sql.SQLException;
+import java.net.URI;
+import java.nio.file.*;
+import java.nio.file.attribute.PosixFilePermissions;
+import io.javalin.plugin.bundled.RateLimitPlugin;
+import java.util.concurrent.TimeUnit;
 
 public class WebServer {
-    public static void main(String[] args) {
-        TrainingPlan examplePlan = createExamplePlan();
-        Gson gson = new Gson();
-        TrainingPlanStorage storage = new TrainingPlanStorage();
-        Javalin app = Javalin.create(config -> {
-            config.routes.get("/api/health", ctx -> ctx.result("Session XI backend is running."));
-            config.routes.get("/api/sessions/example", ctx -> {
-                ctx.contentType("application/json"); 
-                ctx.result(gson.toJson(examplePlan));
-            });
-            config.routes.post("/api/sessions", ctx -> {
-                try {
-                    TrainingPlanData data = gson.fromJson(ctx.body(), TrainingPlanData.class);
-                    TrainingPlan plan = storage.fromData(data);
-                    storage.save(plan, Path.of("session-demo.json"));
-                    ctx.result("Session saved.");
-                } catch (JsonParseException | IllegalArgumentException e) {
-                    ctx.status(400).result("Invalid session data.");
-                } catch (IOException e) {
-                    ctx.status(500).result("Could not save session.");
-                }
-            });
-            config.routes.get("/api/sessions/saved", ctx -> {
-                try {
-                    TrainingPlan trainingPlan = storage.load(Path.of("session-demo.json"));
-                    ctx.contentType("application/json");
-                    ctx.result(gson.toJson(trainingPlan));
-                } catch (NoSuchFileException e) {
-                    ctx.status(404).result("No saved session yet.");
-                } catch (IOException e) {
-                    ctx.status(500).result("Could not load saved session.");                   
-                }
-            });
-        });
-        app.start(7070);
+    private static final Gson JSON = new Gson();
+    private static final String COOKIE = "xi_login";
+    private static final String ORIGIN = System.getenv("XI_ORIGIN");
+    record Visibility(int revision, boolean published) {}
+
+    public static void main(String[] args) throws Exception {
+        String host = System.getenv().getOrDefault("XI_HOST", "127.0.0.1");
+        if (ORIGIN == null && !java.net.InetAddress.getByName(host).isLoopbackAddress())
+            throw new IllegalStateException("Set XI_ORIGIN to the HTTPS public origin behind your TLS proxy.");
+        if (ORIGIN != null && (!ORIGIN.startsWith("https://") || URI.create(ORIGIN).getHost()==null))
+            throw new IllegalStateException("XI_ORIGIN must use HTTPS.");
+        Path file = Path.of(System.getenv().getOrDefault("XI_DB", "sessions.sqlite"));
+        if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            var permissions = PosixFilePermissions.fromString("rw-------");
+            if (!Files.exists(file)) Files.createFile(file, PosixFilePermissions.asFileAttribute(permissions));
+            Files.setPosixFilePermissions(file,permissions);
+        }
+        var store = new CoachStore(file.toString());
+        create(store).start(host, Integer.parseInt(System.getenv().getOrDefault("PORT", "7070")));
     }
 
-    private static TrainingPlan createExamplePlan() {
-        SessionRequirements sessionRequirements = new SessionRequirements(12, 2, 3);
-        TrainingPlan trainingPlan = new TrainingPlan(sessionRequirements);
-        trainingPlan.setTitle("Title");
-        trainingPlan.setObjective("Objective");
-        Drill drill1 = new Drill("Drill 1");
-        Drill drill2 = new Drill("Drill 2");
-        drill1.setInstructions("Instructions");
-        drill2.setInstructions("Instructions");
-        PlannedDrill plannedDrill1 = new PlannedDrill("Phase", drill1, 15);
-        PlannedDrill plannedDrill2 = new PlannedDrill("Phase", drill2, 15);
-        trainingPlan.addDrill(plannedDrill1);
-        trainingPlan.addDrill(plannedDrill2);
-        return trainingPlan;
+    private static String user(Context ctx) {
+        String coach = ctx.attribute("coach");
+        if (coach == null) throw new UnauthorizedResponse("Please sign in.");
+        return coach;
+    }
+
+    private static void send(Context ctx, Object value) {
+        ctx.contentType("application/json").result(JSON.toJson(value));
+    }
+
+    private static void cookie(Context ctx, String token, int seconds) {
+        String secure = ORIGIN != null || ctx.scheme().equals("https") || "true".equals(System.getenv("XI_SECURE")) ? "; Secure" : "";
+        ctx.header("Set-Cookie", COOKIE + "=" + token + "; Path=/api; HttpOnly; SameSite=Lax; Max-Age=" + seconds + secure);
+    }
+
+    static Javalin create(CoachStore store) {
+        return Javalin.create(config -> {
+            config.http.maxRequestSize = 1048576;
+            config.registerPlugin(new RateLimitPlugin());
+            var routes = config.routes;
+            routes.before(ctx -> {
+                ctx.header("X-Content-Type-Options","nosniff");
+                ctx.header("Content-Security-Policy","default-src 'none'; frame-ancestors 'none'");
+                ctx.header("Referrer-Policy","no-referrer");
+                String origin = ctx.header("Origin");
+                if (ORIGIN != null) {
+                    if (!ctx.scheme().equals("https") && !"https".equals(ctx.header("X-Forwarded-Proto")))
+                        throw new ForbiddenResponse("HTTPS required.");
+                    ctx.header("Strict-Transport-Security","max-age=31536000");
+                    if (origin != null && !ORIGIN.equals(origin)) throw new ForbiddenResponse();
+                } else if (origin != null && !origin.matches("https?://(localhost|127[.]0[.]0[.]1|\\[::1\\])(:[0-9]+)?")) {
+                    throw new ForbiddenResponse();
+                }
+                ctx.header("Cache-Control", "no-store");
+                if (ctx.method() != HandlerType.GET && !"1".equals(ctx.header("X-Session-XI")))
+                    throw new ForbiddenResponse("Missing application header.");
+                ctx.attribute("coach", store.coach(ctx.cookie(COOKIE)));
+            });
+            routes.exception(JsonParseException.class, (e, ctx) -> ctx.status(400).result("Invalid request data."));
+            routes.exception(SQLException.class, (e, ctx) -> {
+                e.printStackTrace();
+                ctx.status(500).result("Could not access saved sessions.");
+            });
+            routes.get("/api/health", ctx -> ctx.result("Session XI backend is running."));
+            routes.get("/api/me", ctx -> send(ctx, ctx.attribute("coach")));
+            for (String action : new String[]{"register", "login"}) {
+                routes.post("/api/" + action, ctx -> {
+                    ctx.with(RateLimitPlugin.class).requestPerTimeUnit(15, TimeUnit.MINUTES);
+                    var input = JSON.fromJson(ctx.body(), CoachStore.Credentials.class);
+                    String token = store.authenticate(input, action.equals("register"));
+                    store.logout(ctx.cookie(COOKIE));
+                    cookie(ctx, token, 604800);
+                    send(ctx, store.coach(token));
+                });
+            }
+            routes.get("/api/vault",ctx -> send(ctx,store.vault(user(ctx))));
+            routes.post("/api/revoke",ctx -> send(ctx,store.revokeOthers(user(ctx),ctx.cookie(COOKIE))));
+            routes.post("/api/recovery",ctx -> {
+                ctx.with(RateLimitPlugin.class).requestPerTimeUnit(10, TimeUnit.MINUTES);
+                String coach = user(ctx);
+                var input = JSON.fromJson(ctx.body(),CoachStore.Credentials.class);
+                if (input == null) throw new BadRequestResponse();
+                send(ctx,store.recoveryCode(coach,input.password()));
+            });
+            routes.post("/api/reset",ctx -> {
+                ctx.with(RateLimitPlugin.class).requestPerTimeUnit(10, TimeUnit.MINUTES);
+                store.reset(JSON.fromJson(ctx.body(),CoachStore.Reset.class));
+                ctx.status(204);
+            });
+            routes.post("/api/logout", ctx -> {
+                store.logout(ctx.cookie(COOKIE));
+                cookie(ctx, "", 0);
+                ctx.status(204);
+            });
+            routes.get("/api/library", ctx -> send(ctx,store.library(user(ctx))));
+            routes.post("/api/library/{session}/{drill}", ctx -> send(ctx,store.bookmark(user(ctx),
+                ctx.pathParam("session"),ctx.pathParam("drill"))));
+            routes.delete("/api/library/{id}",ctx -> {
+                store.forget(user(ctx),ctx.pathParam("id"));
+                ctx.status(204);
+            });
+            routes.get("/api/discover", ctx -> send(ctx, store.list(null, true)));
+            routes.get("/api/sessions", ctx -> send(ctx, store.list(user(ctx), false)));
+            routes.get("/api/sessions/{id}", ctx -> send(ctx, store.get(ctx.pathParam("id"), ctx.attribute("coach"))));
+            routes.post("/api/sessions", ctx -> send(ctx, store.save(null, user(ctx),
+                JSON.fromJson(ctx.body(), CoachStore.Save.class))));
+            routes.put("/api/sessions/{id}", ctx -> send(ctx, store.save(ctx.pathParam("id"), user(ctx),
+                JSON.fromJson(ctx.body(), CoachStore.Save.class))));
+            routes.put("/api/sessions/{id}/visibility", ctx -> {
+                var v = JSON.fromJson(ctx.body(), Visibility.class);
+                if (v == null) throw new BadRequestResponse();
+                send(ctx, store.publish(ctx.pathParam("id"), user(ctx), v.revision(), v.published()));
+            });
+            routes.delete("/api/sessions/{id}", ctx -> {
+                store.delete(ctx.pathParam("id"), user(ctx));
+                ctx.status(204);
+            });
+        });
     }
 }

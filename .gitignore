@@ -22,3 +22,6 @@
 # Json output
 /session-demo.json
 /backend/session-demo.json
+# Local coach accounts and sessions
+*.sqlite
+*.sqlite-*
